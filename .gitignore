@@ -1,0 +1,17 @@
+# Build output
+target/
+
+# Local virtualenv used by helper scripts
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+
+# Local env (keep .env.example at repo root for reference if you add one)
+.env
+.env.local

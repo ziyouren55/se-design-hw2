@@ -1,0 +1,28 @@
+spring:
+  main:
+    web-application-type: none
+  application:
+    name: hps-add3-agent
+  ai:
+    openai:
+      # LiteLLM proxy is OpenAI-compatible. The .env.example provides the
+      # base-url already including the /v1 prefix, so completions-path here is
+      # just /chat/completions.
+      base-url: ${LLM_BASE_URL:http://localhost:6655/litellm/v1}
+      api-key: ${LLM_API_KEY:}
+      chat:
+        completions-path: /chat/completions
+        options:
+          model: ${LLM_MODEL_ID:anthropic--claude-4.6-sonnet}
+          temperature: 0.2
+          max-tokens: 8192
+
+# When true, runs the four ADD 3.0 iterations on startup.
+add:
+  run-iterations: true
+  # Where to write the timestamped JSONL conversation log.
+  log-dir: ./logs
+
+logging:
+  level:
+    com.seda.hps: INFO
