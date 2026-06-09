@@ -15,3 +15,6 @@ target/
 # Local env (keep .env.example at repo root for reference if you add one)
 .env
 .env.local
+
+# Assignment brief — keep locally for reference, do not publish
+docs/*.docx
