@@ -9,6 +9,7 @@ import com.alibaba.cloud.ai.graph.agent.ReactAgent;
 import com.alibaba.cloud.ai.graph.checkpoint.savers.MemorySaver;
 import com.seda.hps.agent.support.AddAgentHook;
 import com.seda.hps.agent.support.AddStateConstants;
+import com.seda.hps.agent.support.ContinueOnLengthInterceptor;
 import com.seda.hps.agent.support.ConversationLogInterceptor;
 import com.seda.hps.agent.support.IterationConfigInterceptor;
 import com.seda.hps.agent.support.KnowledgeLoader;
@@ -146,11 +147,18 @@ public class AddAgentConfig {
 	}
 
 	@Bean
+	public ContinueOnLengthInterceptor continueOnLengthInterceptor() {
+		return new ContinueOnLengthInterceptor();
+	}
+
+	@Bean
 	public ReactAgent addArchitectAgent(ChatModel chatModel,
 			MemorySaver memorySaver,
 			IterationConfigInterceptor iterationConfigInterceptor,
-			ConversationLogInterceptor conversationLogInterceptor) throws Exception {
-		AddAgentHook hook = new AddAgentHook(iterationConfigInterceptor, conversationLogInterceptor);
+			ConversationLogInterceptor conversationLogInterceptor,
+			ContinueOnLengthInterceptor continueOnLengthInterceptor) throws Exception {
+		AddAgentHook hook = new AddAgentHook(iterationConfigInterceptor,
+				conversationLogInterceptor, continueOnLengthInterceptor);
 		return ReactAgent.builder()
 				.name("hps_add3_architect")
 				.description("Single agent that drives the four ADD 3.0 iterations for the HPS case study.")

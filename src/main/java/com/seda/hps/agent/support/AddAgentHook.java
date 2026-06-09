@@ -19,11 +19,17 @@ public class AddAgentHook extends ModelHook {
 	private final List<ModelInterceptor> interceptors;
 
 	public AddAgentHook(IterationConfigInterceptor iterationConfigInterceptor,
-			ConversationLogInterceptor conversationLogInterceptor) {
-		// Conversation log runs first so it sees the original request and the final
-		// response. The iteration-config interceptor rewrites the system message just
-		// before the model call.
-		this.interceptors = List.of(conversationLogInterceptor, iterationConfigInterceptor);
+			ConversationLogInterceptor conversationLogInterceptor,
+			ContinueOnLengthInterceptor continueOnLengthInterceptor) {
+		// Outer to inner:
+		//   conversationLog   - sees the logical request + the final merged response.
+		//   iterationConfig   - rewrites the system message based on graph state.
+		//   continueOnLength  - innermost; if the model is cut off by max_tokens,
+		//                       it transparently re-prompts and stitches the
+		//                       fragments together so the outer interceptors and
+		//                       the rest of the agent only see one logical call.
+		this.interceptors = List.of(conversationLogInterceptor,
+				iterationConfigInterceptor, continueOnLengthInterceptor);
 	}
 
 	@Override

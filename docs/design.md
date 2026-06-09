@@ -18,142 +18,115 @@ These inputs were supplied to the agent verbatim through the prior-knowledge bun
 
 ## Iteration 1 — Establishing the Overall System Structure
 
-_revise turn 3 @ 2026-06-08T17:43:06.374614Z_  
-_reflect turn 2 @ 2026-06-08T17:23:06.119179Z_
+_revise turn 3 @ 2026-06-09T04:27:19.869790Z_  
+_reflect turn 2 @ 2026-06-09T04:25:18.765888Z_
 
 ### ADD Steps 2..6 (revised design)
 
 ### ADD Step 2 — Iteration Goal & Selected Drivers
 
-**Iteration Goal:** Establish the overall initial structure of the Hotel Pricing System by selecting a reference architecture and decomposing the system into its top-level elements. This iteration sets the structural foundation that all subsequent iterations will refine.
+**Iteration Goal:** Establish the overall initial structure of the Hotel Pricing System by selecting a top-level architectural pattern and decomposing the system into its primary structural elements. This iteration sets the foundation upon which all subsequent iterations will build.
 
 **Selected Drivers:**
 
 | Driver | Description | Rationale for inclusion |
 |--------|-------------|------------------------|
-| CRN-1 | Establish the overall initial system structure | Primary concern of this iteration |
-| CRN-2 | Leverage team knowledge of Java, Angular, Kafka | Constrains technology choices |
-| CON-1 | Web browser UI, multi-platform, multi-device | Constrains the front-end structure |
-| CON-2 | Cloud provider identity service; cloud-hosted resources | Constrains identity and deployment topology |
-| CON-3 | Code hosted on proprietary Git platform | Constrains source-control structure |
-| CON-6 | Prefer cloud-native approach | Guides reference architecture selection |
-| QA-5 | Security — credential validation via identity service; role-based access | Constrains how the front-end and back-end integrate with the identity service |
-| QA-7 | Deployability — no code changes when migrating between environments | Constrains configuration and packaging approach |
+| CRN-1 | Establish the overall initial system structure | Core concern of this iteration |
+| CRN-2 | Leverage team knowledge of Java, Angular, and Kafka | Technology choices must be reflected in the structure |
+| CON-1 | Users interact via web browser across platforms/devices | Mandates a web-accessible front-end tier |
+| CON-2 | Users managed via cloud identity service; resources hosted in cloud | Mandates integration with an external identity service and cloud hosting |
+| CON-3 | Code hosted on the company's proprietary Git platform | Constrains repository structure and CI/CD topology |
+| CON-6 | Prefer cloud-native approach | Influences deployment topology and structural choices |
+| QA-5 | Security — credentials validated by identity service; role-based access | Requires an authentication/authorisation boundary in the structure |
+| QA-7 | Deployability — no code changes when migrating between environments | Requires environment-agnostic configuration and containerisation |
 
 ---
 
 ### ADD Step 3 — Element(s) to Refine
 
-**Element selected:** The system itself (the entire HPS, treated as a black box).
+**Element selected:** The system itself (the entire HPS), treated as a single black box.
 
-This is a greenfield system (complete replacement of an existing system — see Design Purpose). The only element available at the start of the design round is the system as a whole. The decomposition performed in this iteration produces the top-level architectural elements that subsequent iterations will refine further.
+This is a greenfield system (complete replacement of an existing system — see Design Purpose). No internal structure has been established yet. The refinement activity in this iteration decomposes the black-box system into its top-level structural elements by applying an appropriate architectural pattern.
 
 ---
 
-### ADD Step 4 — Candidate Design Concepts and Chosen Concept(s) with Rationale
+### ADD Step 4 — Candidate Design Concepts and Chosen One(s) with Rationale
 
-#### Candidate Reference Architectures
+#### Candidate Concepts Considered
 
-##### Candidate A — Monolithic Three-Tier Web Application
-A single deployable back-end application (e.g., a Java monolith) with an Angular SPA front-end and a single relational database.
+##### Candidate A — Monolithic Three-Tier Architecture
+A single deployable back-end application with a relational database and an Angular SPA front-end.
 
 - **Pros:** Simple to develop initially; team familiarity.
-- **Cons:** Does not support CON-6 (cloud-native); makes QA-3 (availability) and QA-4 (scalability) harder to achieve; Kafka (CRN-2) is not a natural fit; does not support independent scaling of the query path vs. the modification path.
+- **Cons:** Conflicts with CON-6 (cloud-native preference); makes QA-4 (scalability) and QA-3 (availability) harder to achieve; does not naturally accommodate Kafka (CRN-2); creates a single point of failure; difficult to scale individual concerns independently.
 
-##### Candidate B — Service-Based / Modular Architecture with an Event Backbone
-A small number of coarse-grained services (not microservices) sharing a Kafka event backbone, deployed as independently scalable cloud units, with an Angular SPA front-end.
+##### Candidate B — Microservices Architecture
+Each business capability is an independently deployable service.
 
-- **Pros:** Aligns with CRN-2 (Kafka); supports CON-6; allows independent scaling of the query path; manageable for a team delivering within 6 months (CON-4).
-- **Cons:** More complex than a monolith; requires disciplined API boundaries.
+- **Pros:** Aligns with CON-6 (cloud-native); enables independent scaling; supports Kafka-based async communication (CRN-2).
+- **Cons:** Higher operational complexity; the 2-month MVP deadline (CON-4) is tight for a full microservices decomposition; risk of introducing technical debt if service boundaries are wrong (CRN-4).
 
-##### Candidate C — Full Microservices
-Many fine-grained services, each independently deployable.
+##### Candidate C — Modular Back-end with Coarse-Grained Service Decomposition (chosen)
+A well-structured back-end composed of clearly separated modules (domain services) deployed as a small number of independently deployable units, fronted by an API Gateway, with an Angular SPA, and Kafka as the internal/external event bus. The decomposition is coarse-grained enough to meet the MVP deadline (CON-4) while preserving the ability to extract finer-grained microservices later (CRN-4, CON-6).
 
-- **Pros:** Maximum scalability and cloud-nativeness.
-- **Cons:** High operational overhead; CON-4 (6-month delivery, 2-month MVP) makes this risky; CRN-4 (avoid technical debt) warns against premature complexity.
-
----
-
-#### Chosen Concept: **Candidate B — Service-Based Architecture with an Event Backbone**
-
-**Rationale:**
-
-- **CRN-1:** Provides a clear, decomposable top-level structure.
-- **CRN-2:** Kafka is the natural event backbone; Java services align with team expertise; Angular is the SPA framework.
-- **CON-6:** Each service is a cloud-native, independently deployable containerised unit; the event backbone is a managed cloud service.
-- **CON-2:** The cloud provider's identity service is integrated as an external dependency; the front-end and API Gateway delegate authentication to it.
-- **QA-5:** An API Gateway sits at the perimeter, enforces authentication via JWT validation, and forwards role/permission claims to back-end services for authorisation enforcement.
-- **QA-7:** Environment-specific configuration is externalised (environment variables / cloud config service); no code changes are needed to move between environments.
-- **CON-4:** Fewer services than full microservices reduces operational complexity, supporting the 2-month MVP and 6-month delivery targets.
+- **Pros:**
+  - Aligns with CON-6 (cloud-native) through containerisation and cloud hosting.
+  - Accommodates CRN-2 (Java back-end, Angular front-end, Kafka).
+  - Achievable within the 2-month MVP window (CON-4).
+  - Avoids premature over-decomposition (CRN-4).
+  - API Gateway provides a single security enforcement point (QA-5).
+  - Environment-specific configuration externalised via cloud-native config mechanisms (QA-7).
+- **Cons:** Some coupling remains within the back-end modules; must be managed through disciplined module boundaries.
 
 **Trade-offs made explicit:**
+- Full microservices (Candidate B) would better serve long-term scalability but conflicts with the 2-month MVP constraint (CON-4) and risks technical debt from premature decomposition (CRN-4). Candidate C defers that decomposition without foreclosing it.
+- A monolith (Candidate A) would be fastest to build but conflicts with CON-6 and makes QA-3/QA-4 harder to satisfy later.
 
-| Trade-off | Decision |
-|-----------|----------|
-| Simplicity vs. scalability | Chosen architecture is more complex than a monolith but less complex than full microservices; this balances CON-4 and QA-4. |
-| Kafka overhead vs. reliability | Kafka adds operational complexity but is required by CRN-2 and enables QA-2 (reliable price publication) and QA-1 (low-latency propagation). |
-| Shared DB vs. per-service DB | Each service owns its own data store to avoid tight coupling (CON-6, CRN-4); technology choices are deferred to Iteration 2. |
-| Pricing Service coupling vs. protocol extensibility | A dedicated Channel Management Adapter (separate from the Pricing Service) is introduced so that the Pricing Service is not coupled to the external system's protocol, supporting QA-6. |
+#### Additional Design Concepts Chosen
 
----
-
-#### Additional Design Concepts Applied
-
-| Concept | Driver(s) | Decision |
-|---------|-----------|----------|
-| Single-Page Application (Angular) | CON-1, CRN-2 | Angular SPA served via CDN/static host; runs in any browser on any platform/device. |
-| API Gateway | QA-5, CON-5 | Single entry point for all REST API calls; validates JWT tokens and forwards claims to back-end services. |
-| Cloud-native identity (external) | CON-2, QA-5 | HPS does not manage credentials; delegates to the cloud provider's identity service via OIDC/OAuth2. |
-| Containerisation | CON-6, QA-7 | All back-end services packaged as containers; environment config injected at runtime. |
-| Kafka event backbone | CRN-2, QA-1, QA-2 | Asynchronous price-change events flow through Kafka; decouples producers from consumers. |
-| Dedicated Channel Management Adapter | CON-5, QA-6 | Isolates the external protocol dependency from the Pricing Service core. |
+| Concept | Justification |
+|---------|--------------|
+| **Angular SPA** as the front-end | CON-1 (browser-based, cross-platform), CRN-2 (team Angular knowledge) |
+| **API Gateway** (cloud-managed) | QA-5 (single auth enforcement point), CON-2 (cloud identity integration), CON-5 (REST API surface), QA-6 (future protocol extension point) |
+| **Kafka** as the event/messaging bus | CRN-2 (team Kafka knowledge), QA-1 (fast price publication), QA-2 (reliable delivery) |
+| **Cloud identity service** for authentication | CON-2 (users managed via cloud provider identity service) |
+| **Containerised deployment** (Docker + cloud container orchestration) | CON-6 (cloud-native), QA-7 (no code changes across environments) |
+| **External configuration** (environment variables / cloud config service) | QA-7 (deployability — no code changes between environments) |
 
 ---
 
 ### ADD Step 5 — Instantiated Elements, Responsibilities, and Interfaces
 
-#### Top-Level Elements
+#### Instantiated Elements
 
-| Element | Type | Responsibilities |
-|---------|------|-----------------|
-| **HPS Web App (Angular SPA)** | Front-end | Renders the UI in the browser (CON-1). Handles login flow by redirecting to the Identity Service. Calls the API Gateway for all back-end operations. Displays only the functions the authenticated user is authorised to use (QA-5). |
-| **API Gateway** | Infrastructure / perimeter | Single entry point for all HTTP/REST calls from the SPA and external systems (CON-5). Validates JWT tokens issued by the Identity Service (QA-5). Forwards validated JWT (including role/permission claims) as a request header to back-end services. Routes requests to the appropriate back-end service. |
-| **Pricing Service** | Back-end service (Java) | Manages base prices and fixed prices (HPS-2). Recomputes rate prices. Publishes price-change events to Kafka. Enforces that the requesting user is authorised to modify the selected hotel by inspecting JWT claims forwarded by the API Gateway (QA-5). |
-| **Query Service** | Back-end service (Java) | Handles price queries (HPS-3). Consumes price-change events from Kafka to maintain a read-optimised store. Exposes a query REST API via the API Gateway. |
-| **Hotel & Rate Management Service** | Back-end service (Java) | Manages hotel information, tax rates, room types, and rate business rules (HPS-4, HPS-5). Exposes REST endpoints via the API Gateway. Enforces authorisation via JWT claims. |
-| **User Management Service** | Back-end service (Java) | Manages user permissions (HPS-6). Acts as the authoritative source of permission data. Interfaces with the Identity Service so that permission data is embedded in JWTs at token-issuance time. Exposes REST endpoints via the API Gateway. |
-| **Channel Management Adapter** | Back-end service (Java) | Consumes price-change events from Kafka. Pushes published prices to the Channel Management System via REST (CON-5). Isolates the Pricing Service from the external system's protocol, enabling future protocol changes without modifying core services (QA-6). |
-| **Kafka Event Backbone** | Messaging infrastructure (managed cloud service) | Durable, ordered event log. Carries price-change events from the Pricing Service to the Query Service and the Channel Management Adapter. Supports CRN-2, QA-1, QA-2. |
-| **Identity Service** | External (cloud provider) | Authenticates users and issues JWT tokens containing role/permission claims (CON-2, QA-5). HPS does not own this component. Permission data provided by the User Management Service is embedded in tokens at issuance time. |
-| **Channel Management System** | External | Receives published prices (HPS-2). Consumed via REST (CON-5) by the Channel Management Adapter. |
-| **Config Service / Environment Config** | Infrastructure (managed cloud service) | Externalises all environment-specific configuration (QA-7, CON-6). Implemented as environment variables injected into containers at runtime; no code changes required to migrate between environments. |
-
-#### Authorisation Mechanism (QA-5 elaboration)
-
-The API Gateway validates the JWT on every inbound request. The validated JWT — which contains user identity and role/permission claims populated by the Identity Service at login time, using data from the User Management Service — is forwarded as a request header to each back-end service. Each service inspects the relevant claims before executing any business operation. For example, the Pricing Service verifies that the requesting user holds the authorisation claim for the specific hotel being modified (HPS-1, HPS-2). This approach keeps authorisation enforcement close to the business logic without requiring a separate authorisation service at this stage.
-
-#### Source Code and Repository Structure (CON-3 elaboration)
-
-All service source code is organised on the company's proprietary Git platform (CON-3). Each back-end service and the Angular SPA are maintained as separate modules (either separate repositories or a monorepo with per-service modules). The Git platform is the single source of truth for all deployable artefacts. The exact CI/CD pipeline structure is deferred to Iteration 4 (CRN-5), but the structural decision to use the proprietary Git platform is fixed here.
+| Element ID | Element Name | Type | Responsibilities |
+|------------|-------------|------|-----------------|
+| EL-1 | **HPS Web Application (SPA)** | Front-end (Angular) | Renders the UI for business users and administrators; communicates with the back-end exclusively through the API Gateway; handles login redirect to the cloud identity service. |
+| EL-2 | **API Gateway** | Infrastructure / Cross-cutting | Single entry point for all HTTP/REST traffic from the SPA and external systems; enforces authentication (JWT validation against cloud identity service); performs per-request authorisation checks against EL-5; routes requests to back-end services; provides rate limiting and TLS termination. |
+| EL-3 | **Pricing Service** | Back-end module (Java) | Manages base prices and fixed prices per hotel/date; computes derived rate prices; exposes REST endpoints for price modification and price query; publishes price-change events to Kafka. |
+| EL-4 | **Hotel & Rate Management Service** | Back-end module (Java) | Manages hotel information, room types, tax rates, and rate definitions/business rules (HPS-4, HPS-5). |
+| EL-5 | **User Management Service** | Back-end module (Java) | Manages user permissions and hotel authorisations (HPS-6); delegates credential validation to the cloud identity service; responds to per-request authorisation queries from the API Gateway. |
+| EL-6 | **Price Publication Consumer** | Back-end module (Java) | Consumes price-change events from Kafka; pushes updated prices to the Channel Management System via REST; makes prices available for external query. |
+| EL-7 | **Kafka Event Bus** | Messaging infrastructure | Durable, ordered event log for price-change events; decouples the Pricing Service from downstream consumers. |
+| EL-8 | **Cloud Identity Service** | External system (cloud provider) | Validates user credentials; issues JWT tokens; manages user identities. |
+| EL-9 | **Channel Management System** | External system | Receives pushed price updates from HPS; external system not owned by HPS. |
+| EL-10 | **HPS Database** | Data store (cloud-hosted relational DB) | Persistent storage for hotel data, rate definitions, prices, and user permissions. |
 
 #### Interfaces
 
-| Interface | From | To | Protocol | Notes |
-|-----------|------|----|----------|-------|
-| Login redirect | HPS Web App | Identity Service | OIDC / OAuth2 | Standard cloud-provider OIDC flow; JWT returned to SPA |
-| API calls (authenticated) | HPS Web App | API Gateway | HTTPS / REST | JWT Bearer token in `Authorization` header |
-| External price query | External systems | API Gateway | HTTPS / REST | CON-5; future protocols addressed via QA-6 in later iterations |
-| JWT claims forwarding | API Gateway | All back-end services | HTTP header (internal) | Validated JWT forwarded on every routed request |
-| Route to Pricing Service | API Gateway | Pricing Service | HTTP / REST (internal) | |
-| Route to Query Service | API Gateway | Query Service | HTTP / REST (internal) | |
-| Route to Hotel & Rate Mgmt | API Gateway | Hotel & Rate Management Service | HTTP / REST (internal) | |
-| Route to User Mgmt | API Gateway | User Management Service | HTTP / REST (internal) | |
-| Price-change events (produce) | Pricing Service | Kafka | Kafka producer API | Topic: `price-changes` |
-| Price-change events (consume — query) | Kafka | Query Service | Kafka consumer API | Topic: `price-changes` |
-| Price-change events (consume — adapter) | Kafka | Channel Management Adapter | Kafka consumer API | Topic: `price-changes` |
-| Push prices to CMS | Channel Management Adapter | Channel Management System | HTTPS / REST | CON-5 |
-| User permission data | User Management Service | Identity Service | REST (cloud provider API) | Permission claims embedded in JWT at issuance |
-| Runtime config injection | Config Service | All back-end services | Environment variables | QA-7; no code change needed per environment |
+| Interface | From | To | Protocol / Mechanism | Notes |
+|-----------|------|----|---------------------|-------|
+| IF-1 | EL-1 (SPA) | EL-2 (API Gateway) | HTTPS / REST (JSON) | All SPA traffic goes through the gateway |
+| IF-2 | EL-2 (API Gateway) | EL-3 (Pricing Service) | HTTP / REST (internal) | Routed price query and modification requests |
+| IF-3 | EL-2 (API Gateway) | EL-4 (Hotel & Rate Mgmt) | HTTP / REST (internal) | Routed hotel/rate management requests |
+| IF-4 | EL-2 (API Gateway) | EL-5 (User Mgmt Service) | HTTP / REST (internal) | Routed user administration requests (HPS-6) |
+| IF-5 | EL-2 (API Gateway) | EL-8 (Cloud Identity) | HTTPS / OAuth 2.0 / OIDC | JWT validation on every inbound request |
+| IF-6 | EL-3 (Pricing Service) | EL-7 (Kafka) | Kafka Producer API | Publishes `PriceChanged` events |
+| IF-7 | EL-7 (Kafka) | EL-6 (Price Publication Consumer) | Kafka Consumer API | Delivers `PriceChanged` events |
+| IF-8 | EL-6 (Price Publication Consumer) | EL-9 (Channel Mgmt System) | HTTPS / REST | Pushes price updates (CON-5) |
+| IF-9 | EL-3, EL-4, EL-5, EL-6 | EL-10 (HPS Database) | JDBC / SQL | Persistent read/write operations |
+| IF-10 | External Systems | EL-2 (API Gateway) | HTTPS / REST | External price query API (HPS-3) |
+| IF-11 | EL-2 (API Gateway) | EL-5 (User Mgmt Service) | HTTP / REST (internal) | Per-request authorisation check: "does this JWT holder have permission to perform this action on this hotel?" Detail of the authorisation flow deferred to Iteration 2. |
 
 ---
 
@@ -162,317 +135,416 @@ All service source code is organised on the company's proprietary Git platform (
 #### View 1 — System Context Diagram
 
 ```plantuml
-@startuml HPS_System_Context
-
+@startuml HPS_Context
 skinparam rectangle {
   BackgroundColor #DDEEFF
   BorderColor #336699
 }
 skinparam actor {
-  BackgroundColor #FFFACD
-  BorderColor #B8860B
-}
-skinparam cloud {
-  BackgroundColor #FCE4EC
-  BorderColor #C62828
+  BackgroundColor #FFFFCC
+  BorderColor #999900
 }
 
-title HPS — System Context (Iteration 1)
+title Hotel Pricing System — System Context
 
 actor "Business User /\nAdministrator" as User
-rectangle "Hotel Pricing System\n(HPS)" as HPS
-cloud "Identity Service\n(Cloud Provider)" as IdSvc
-rectangle "Channel Management\nSystem" as CMS
 actor "External System\n(Price Query)" as ExtSys
 
-User  -->  HPS   : Uses via browser\n(HTTPS, CON-1)
-HPS   -->  IdSvc : Authenticates users /\nembeds permission claims\n(OIDC/OAuth2, CON-2, QA-5)
-HPS   -->  CMS   : Pushes published prices\n(REST, CON-5)
-ExtSys --> HPS   : Queries prices\n(REST API, CON-5)
+rectangle "Hotel Pricing System\n(HPS)" as HPS
 
+rectangle "Cloud Identity\nService" as IdSvc #FFEECC
+rectangle "Channel Management\nSystem" as CMS #FFEECC
+
+User --> HPS : Uses via\nweb browser\n(HTTPS/REST)
+ExtSys --> HPS : Queries prices\n(HTTPS/REST)
+HPS --> IdSvc : Validates credentials /\nJWT issuance\n(OAuth 2.0 / OIDC)
+HPS --> CMS : Pushes price updates\n(HTTPS/REST)
+
+note right of HPS
+  Hosted in cloud (CON-2, CON-6)
+  Code on proprietary Git (CON-3)
+end note
 @enduml
 ```
 
 ---
 
-#### View 2 — Top-Level Container Diagram
+#### View 2 — Top-Level Component Diagram
 
 ```plantuml
-@startuml HPS_Container_View
-
+@startuml HPS_TopLevel_Components
 skinparam component {
-  BackgroundColor #E3F2FD
-  BorderColor #1565C0
+  BackgroundColor #DDEEFF
+  BorderColor #336699
 }
 skinparam database {
+  BackgroundColor #E8F5E9
+  BorderColor #388E3C
+}
+skinparam queue {
   BackgroundColor #FFF9C4
   BorderColor #F9A825
 }
-skinparam queue {
-  BackgroundColor #FCE4EC
-  BorderColor #AD1457
-}
-skinparam cloud {
-  BackgroundColor #F3E5F5
-  BorderColor #6A1B9A
-}
-skinparam actor {
-  BackgroundColor #FFFDE7
-  BorderColor #F57F17
-}
 skinparam rectangle {
-  BackgroundColor #F1F8E9
-  BorderColor #558B2F
-}
-skinparam node {
-  BackgroundColor #E8EAF6
-  BorderColor #283593
+  BackgroundColor #FFEECC
+  BorderColor #CC8800
 }
 
-title HPS — Container View (Iteration 1)
+title Hotel Pricing System — Top-Level Component View
 
 actor "Business User /\nAdministrator" as User
 actor "External System" as ExtSys
 
-rectangle "Browser" {
-  component "[HPS Web App]\nAngular SPA" as SPA
+rectangle "Cloud Identity Service\n[EL-8] (CON-2)" as IdSvc
+rectangle "Channel Management\nSystem [EL-9] (CON-5)" as CMS
+
+package "HPS — Cloud-Hosted (CON-6)" {
+
+  component "[EL-1]\nHPS Web Application\n(Angular SPA)" as SPA
+
+  component "[EL-2]\nAPI Gateway\n(Auth + Authorisation\n+ Routing)" as GW
+
+  component "[EL-3]\nPricing Service\n(Java)" as PS
+
+  component "[EL-4]\nHotel & Rate\nManagement Service\n(Java)" as HRM
+
+  component "[EL-5]\nUser Management\nService (Java)" as UMS
+
+  component "[EL-6]\nPrice Publication\nConsumer (Java)" as PPC
+
+  queue "[EL-7]\nKafka Event Bus" as Kafka
+
+  database "[EL-10]\nHPS Database\n(Cloud Relational DB)" as DB
 }
 
-cloud "Identity Service\n(Cloud Provider)" as IdSvc
-rectangle "Channel Management\nSystem" as CMS
+User --> SPA : HTTPS (browser)\n(CON-1)
+ExtSys --> GW : HTTPS/REST (IF-10)
 
-node "Cloud-Hosted HPS" {
+SPA --> GW : HTTPS/REST (IF-1)
 
-  component "[API Gateway]\nJWT validation +\nclaims forwarding" as GW
+GW --> IdSvc : OAuth2/OIDC\nJWT validation (IF-5)
+GW --> UMS : Authorisation check\n(IF-11)
+GW --> PS  : HTTP/REST (IF-2)
+GW --> HRM : HTTP/REST (IF-3)
+GW --> UMS : HTTP/REST\nAdmin (IF-4)
 
-  component "[Pricing Service]\nJava" as PS
-  component "[Query Service]\nJava" as QS
-  component "[Hotel & Rate\nManagement Service]\nJava" as HMS
-  component "[User Management\nService]\nJava" as UMS
-  component "[Channel Management\nAdapter]\nJava" as CMA
+PS  --> Kafka : Kafka Producer (IF-6)
+Kafka --> PPC : Kafka Consumer (IF-7)
+PPC --> CMS : HTTPS/REST (IF-8)
 
-  queue "[Kafka]\nEvent Backbone\n(managed)" as Kafka
+PS  --> DB : JDBC (IF-9)
+HRM --> DB : JDBC (IF-9)
+UMS --> DB : JDBC (IF-9)
+PPC --> DB : JDBC (IF-9)
+@enduml
+```
 
-  database "Pricing DB" as PDB
-  database "Query Store\n(read-optimised)" as QDB
-  database "Hotel & Rate DB" as HDB
-  database "User DB" as UDB
+---
 
-  component "[Config Service]\nEnv-var injection" as CFG
+#### View 3 — Deployment Sketch
+
+```plantuml
+@startuml HPS_Deployment
+skinparam node {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+}
+skinparam component {
+  BackgroundColor #DDEEFF
+  BorderColor #336699
+}
+skinparam database {
+  BackgroundColor #E8F5E9
+  BorderColor #388E3C
 }
 
-User    -->  SPA  : Interacts via browser\n(CON-1)
-ExtSys  -->  GW   : Price query\n(HTTPS/REST, CON-5)
+title Hotel Pricing System — Deployment View (Iteration 1 Sketch)
 
-SPA     -->  IdSvc : Login / obtain JWT\n(OIDC/OAuth2, CON-2, QA-5)
-SPA     -->  GW    : Authenticated API calls\n(HTTPS/REST + JWT Bearer)
+node "User Device\n(Browser — CON-1)" as Browser {
+  component "Angular SPA\n[EL-1]" as SPA
+}
 
-GW      -->  PS   : Route + forward JWT
-GW      -->  QS   : Route + forward JWT
-GW      -->  HMS  : Route + forward JWT
-GW      -->  UMS  : Route + forward JWT
+node "Cloud Provider (CON-2, CON-6)" {
 
-PS      -->  PDB   : Read / write prices
-PS      -->  Kafka : Publish price-change events\n[topic: price-changes]\n(CRN-2
+  node "Container Orchestration\n(e.g. Kubernetes)" as K8s {
+    component "API Gateway [EL-2]\n(Auth + Authorisation\n+ Routing)" as GW
+    component "Pricing Service\n[EL-3]" as PS
+    component "Hotel & Rate Mgmt\n[EL-4]" as HRM
+    component "User Mgmt Service\n[EL-5]" as UMS
+    component "Price Publication\nConsumer [EL-6]" as PPC
+  }
 
-### ADD Step 7 — Self-Reflection
+  node "Managed Kafka\n[EL-7]" as Kafka
+
+  database "Cloud Relational DB\n[EL-10]" as DB
+
+  node "Cloud Identity\nService [EL-8]" as IdSvc
+}
+
+node "External\nChannel Mgmt System\n[EL-9]" as CMS
+
+Browser --> GW : HTTPS (IF-1)
+GW --> IdSvc : OIDC/OAuth2 (IF-5)
+GW --> UMS : Authorisation\ncheck (IF-11)
+GW --> PS : HTTP/REST (IF-2)
+GW --> HRM : HTTP/REST (IF-3)
+GW --> UMS : HTTP/REST\nAdmin (IF-4)
+PS --> Kafka : Kafka Producer (IF-6)
+Kafka --> PPC : Kafka Consumer (IF-7)
+PPC --> CMS : HTTPS/REST (IF-8)
+PS --> DB : JDBC (IF-9)
+HRM --> DB : JDBC (IF-9)
+UMS --> DB : JDBC (IF-9)
+PPC --> DB : JDBC (IF-9)
+
+note bottom of K8s
+  Each container reads config from
+  environment variables / cloud config
+  service — no code changes between
+  environments (QA-7)
+end note
+@enduml
+```
+
+---
+
+#### View 4 — Candidate Repository Structure (CON-3)
+
+```plantuml
+@startuml HPS_Repositories
+skinparam rectangle {
+  BackgroundColor #EDE7F6
+  BorderColor #4527A0
+}
+skinparam note {
+  BackgroundColor #FFF9C4
+  BorderColor #F9A825
+}
+
+title HPS — Candidate Repository Structure (CON-3)
+
+rectangle "Proprietary Git Platform" as Git {
+  rectangle "hps-spa\n(Angular SPA — EL-1)" as R1
+  rectangle "hps-pricing-service\n(Pricing Service — EL-3)" as R2
+  rectangle "hps-hotel-rate-service\n(Hotel & Rate Mgmt — EL-4)" as R3
+  rectangle "hps-user-service\n(User Mgmt Service — EL-5)" as R4
+  rectangle "hps-publication-consumer\n(Price Publication Consumer — EL-6)" as R5
+  rectangle "hps-infrastructure\n(IaC, Kafka config,\nDB migrations)" as R6
+}
+
+note bottom of Git
+  One repository per deployable unit.
+  Confirmed structure deferred to Iteration 4
+  (CRN-3, CRN-5). All repos hosted on the
+  company proprietary Git platform (CON-3).
+end note
+@enduml
+```
+
+---
+
+#### Design Decisions
+
+| ID | Decision | Rationale | Drivers |
+|----|----------|-----------|---------|
+| DD-1 | Adopt a **modular back-end with coarse-grained service decomposition** (four Java back-end modules) rather than a full monolith or fine-grained microservices | Balances the 2-month MVP deadline with the need for a cloud-native, evolvable structure; avoids premature decomposition that would introduce technical debt | CRN-1, CRN-4, CON-4, CON-6 |
+| DD-2 | Use **Angular SPA** as the front-end | Team has Angular knowledge; browser-based access satisfies cross-platform requirement | CRN-2, CON-1 |
+| DD-3 | Use **Java** for all back-end modules | Team has Java knowledge; consistent technology stack reduces cognitive overhead | CRN-2 |
+| DD-4 | Introduce an **API Gateway** as the single entry point | Provides a single authentication and authorisation enforcement point; decouples external protocol from internal routing; enables future protocol extension without modifying core components | QA-5, CON-2, CON-5, QA-6 |
+| DD-5 | Use **Kafka** as the internal event bus for price-change events | Team has Kafka knowledge; provides durable, ordered, reliable event delivery between Pricing Service and Price Publication Consumer; decouples producers from consumers | CRN-2, QA-1, QA-2 |
+| DD-6 | Delegate authentication to the **Cloud Identity Service** via OAuth 2.0 / OIDC | Users are managed via the cloud provider's identity service per constraint; JWT tokens validated at the API Gateway enforce role-based access | CON-2, QA-5 |
+| DD-7 | Host all back-end components in **cloud container orchestration** (e.g. Kubernetes) | Aligns with cloud-native preference; enables environment-agnostic deployments via externalised configuration; supports future independent scaling of modules | CON-6, QA-7, CRN-1 |
+| DD-8 | Externalise all environment-specific configuration via **environment variables / cloud config service** | Ensures no code modifications are needed when migrating between non-production environments | QA-7 |
+| DD-9 | Use a **single cloud-hosted relational database** shared across back-end modules at this stage | Sufficient for the initial structure; avoids premature data-store decomposition while module boundaries are still being established; can be split per service in later iterations if needed | CRN-1, CRN-4, CON-4 |
+| DD-10 | Interact with the **Channel Management System via REST** | Existing systems are accessed via REST APIs per constraint; the Price Publication Consumer encapsulates this integration so the protocol can be changed later without affecting other modules | CON-5, QA-6 |
+| DD-11 | Host source code on the **company's proprietary Git platform**, with one repository per deployable unit as the candidate structure | Mandated by constraint; candidate structure is: hps-spa, hps-pricing-service, hps-hotel-rate-service, hps-user-service, hps-publication-consumer, hps-infrastructure. Final repository structure and branching strategy to be confirmed in Iteration 4 (CRN-3, CRN-5) | CON-3, CRN-3, CRN-5 |
+| DD-12 | Introduce **IF-11** as a dedicated per-request authorisation interface between the API Gateway (EL-2) and the User Management Service (EL-5) | Ensures that after JWT validation, every request is checked against per-hotel permission data held in EL-5 before being routed to a back-end module; satisfies the structural requirement of QA-5 at this level of detail; the authorisation flow internals are deferred to Iteration 2 | QA-5, HPS-1, HPS-6 |
+
+---
+
+### ADD Step 7 — Analysis of Current Design
+
+#### Driver-by-Driver Verdict
+
+| # | Driver ID | One-line restatement | Verdict | Justification |
+|---|-----------|---------------------|---------|---------------|
+| 1 | **CRN-1** | Establish the overall initial system structure. | **SATISFIED** | Ten named elements (EL-1 through EL-10) with explicit responsibilities and eleven interfaces (IF-1 through IF-11) are defined. Four complementary views (context, component, deployment, repository) together establish a coherent initial structure. DD-1 records the governing structural decision. |
+| 2 | **CRN-2** | Leverage team knowledge of Java, Angular, and Kafka. | **SATISFIED** | DD-2 selects Angular for EL-1; DD-3 selects Java for EL-3, EL-4, EL-5, EL-6; DD-5 selects Kafka for EL-7. All three technologies are explicitly instantiated as named elements and appear in the component and deployment views. |
+| 3 | **CON-1** | Users interact via web browser across platforms and devices. | **SATISFIED** | EL-1 is an Angular SPA delivered to the browser over HTTPS (IF-1). The deployment view shows the SPA running in the user's browser node. No platform-specific technology is introduced. DD-2 records the rationale. |
+| 4 | **CON-2** | Users managed via cloud identity service; resources hosted in cloud. | **SATISFIED** | EL-8 (Cloud Identity Service) is instantiated as an external element; IF-5 defines the OAuth 2.0 / OIDC interface between EL-2 and EL-8. DD-6 records the delegation decision. All back-end elements are placed inside the "Cloud Provider" node in the deployment view. |
+| 5 | **CON-3** | Code hosted on the company's proprietary Git platform. | **SATISFIED** | DD-11 records the decision and defines a candidate repository structure (one repo per deployable unit, plus one infrastructure repo) hosted on the proprietary Git platform. View 4 illustrates this structure. Final confirmation of branching strategy and pipeline topology is deferred to Iteration 4 as a residual issue, but the structural implication of CON-3 is now concretely addressed. |
+| 6 | **CON-6** | Prefer a cloud-native approach. | **SATISFIED** | DD-7 selects cloud container orchestration (Kubernetes) for all back-end modules; DD-8 externalises configuration; DD-9 uses a cloud-hosted relational database; the deployment view places all elements inside a "Cloud Provider" node. The modular decomposition (DD-1) is explicitly justified against CON-6. |
+| 7 | **QA-5** | Credentials validated by identity service; role-based access enforced. | **SATISFIED** | The structural boundary is fully established: EL-2 (API Gateway) validates JWTs against EL-8 via IF-5 (DD-6); EL-2 performs per-request authorisation checks against EL-5 via IF-11 (DD-12); EL-5 holds per-hotel permission data. The two-step security flow (authentication then authorisation) is structurally present. The internal detail of the authorisation flow is appropriately deferred to Iteration 2. |
+| 8 | **QA-7** | No code modifications required when migrating between non-production environments. | **SATISFIED** | DD-7 (containerised deployment) and DD-8 (externalised configuration via environment variables / cloud config service) together ensure that the same container images run in any environment with only configuration changes. This is reflected in the deployment view note. |
+
+---
+
+#### Residual Issues
+
+| # | Issue | Related Driver(s) | Suggested Iteration |
+|---|-------|-------------------|---------------------|
+| R-1 | **CI/CD pipeline topology and branching strategy not yet defined.** The candidate repository structure is established (DD-11, View 4) but the pipeline stages, branching model, and environment promotion flow are unspecified. | CON-3, CRN-3, CRN-5 | Iteration 4 (Development and Operations) |
+| R-2 | **Authorisation flow internals are unspecified.** IF-11 establishes the structural interface for per-request authorisation checks between EL-2 and EL-5, but the mechanism by which JWT claims are mapped to per-hotel permissions, and how EL-5 responds, is not yet designed. | QA-5, HPS-1, HPS-6 | Iteration 2 (Primary Functionality) |
+| R-3 | **Price publication reliability and performance not yet designed.** QA-1 (100 ms publication latency) and QA-2 (100% reliable delivery) require internal design of EL-3 and EL-6 — including retry logic, idempotency, and Kafka topic configuration — that is deferred. | QA-1, QA-2, HPS-2 | Iteration 3 (Reliability and Availability) |
+| R-4 | **Availability and scalability mechanisms are absent.** QA-3 (99.9% uptime) and QA-4 (up to 1,000,000 queries/day) require replication, load balancing, and caching strategies. The container orchestration node implies these are possible but does not specify them. | QA-3, QA-4 | Iteration 3 (Reliability and Availability) |
+| R-5 | **Shared database is a structural risk.** DD-9 deliberately uses a single shared relational database. This may become a bottleneck for QA-4 (scalability) and a coupling point that conflicts with future microservices extraction. Must be revisited once module boundaries are confirmed. | QA-4, CRN-4, CON-6 | Iteration 2 or 3 |
+| R-6 | **Monitorability infrastructure is absent.** QA-8 (100% of price-publication metrics collectable on demand) requires a monitoring/observability component. No such element has been introduced yet. | QA-8 | Iteration 4 (Development and Operations) |
+| R-7 | **Testability strategy is absent.** QA-9 (100% integration testing independent of external systems) requires test doubles or contract-testing mechanisms for EL-8 (Cloud Identity) and EL-9 (Channel Management System). No such strategy has been defined. | QA-9 | Iteration 4 (Development and Operations) |
+| R-8 | **Work allocation across the team is unaddressed.** CRN-3 requires that the architecture supports parallel development. The module decomposition provides a natural basis but explicit team-to-module assignments and interface contracts have not been defined. | CRN-3 | Iteration 4 (Development and Operations) |
+
+### ADD Step 7 — Mid-iteration self-reflection (post-draft)
+
+_The reflection below was produced by the agent on its first draft, before applying revisions. The Step 7 verdict on the revised design appears within the revised output above._
 
 ---
 
 #### Driver-by-Driver Verdict
 
 | # | Driver ID | One-line restatement | Verdict | Justification |
-|---|-----------|----------------------|---------|---------------|
-| 1 | **CRN-1** | Establish the overall initial system structure. | **SATISFIED** | The draft decomposes the system into five named back-end services, an API Gateway, an Angular SPA, a Kafka backbone, and two external systems. DD-1 through DD-10 collectively establish a coherent top-level structure. Both a context view and a container view are provided. |
-| 2 | **CRN-2** | Leverage team knowledge of Java, Angular, and Kafka. | **SATISFIED** | DD-2 mandates Angular for the SPA; all back-end services are explicitly labelled "Java"; DD-8 mandates Kafka as the event backbone. All three technologies named in CRN-2 are instantiated as concrete architectural elements. |
-| 3 | **CON-1** | UI must run in a web browser on multiple platforms and devices. | **SATISFIED** | DD-2 selects an Angular SPA served to the browser. The container view shows the SPA running inside a "Browser" boundary. No platform-specific or native-app technology is introduced. |
-| 4 | **CON-2** | Users managed via cloud provider's identity service; resources hosted in cloud. | **SATISFIED** | DD-4 delegates authentication to the cloud provider's Identity Service via OIDC/OAuth2. DD-9 mandates cloud hosting and preference for managed services. Both the context view and container view show the Identity Service as an external cloud element. |
-| 5 | **CON-3** | Code hosted on the company's proprietary Git platform. | **PARTIALLY SATISFIED** | DD-10 records the decision and traces it to CON-3. However, no structural element (e.g., a CI/CD pipeline component or repository structure) is instantiated in Step 5 or shown in any view. The decision is recorded but not architecturally elaborated. |
-| 6 | **CON-6** | Prefer a cloud-native approach. | **SATISFIED** | DD-1 selects a service-based architecture with independently deployable services. DD-6 gives each service its own data store. DD-7 mandates containerisation. DD-9 mandates managed cloud services. The container view reflects a cloud-hosted boundary. |
-| 7 | **QA-5** | Security — credentials validated by identity service; role-based access enforced. | **PARTIALLY SATISFIED** | DD-3 places an API Gateway at the perimeter to validate JWT tokens (authentication boundary established). DD-4 delegates credential issuance to the cloud provider. However, the *authorisation* side of QA-5 — "users only see functions they are authorised to use" — is not elaborated: no role/permission propagation mechanism is defined, and the User Management Service's role in enforcing authorisation at the service level is not specified. |
-| 8 | **QA-7** | No code changes required when migrating between non-production environments. | **SATISFIED** | DD-7 mandates containerisation and runtime injection of environment-specific configuration via environment variables / cloud config service. This directly addresses the scenario: the same container image is deployed to any environment with different config injected at runtime. |
-
----
-
-#### Summary Table
-
-| Driver | Verdict |
-|--------|---------|
-| CRN-1 | SATISFIED |
-| CRN-2 | SATISFIED |
-| CON-1 | SATISFIED |
-| CON-2 | SATISFIED |
-| CON-3 | PARTIALLY SATISFIED |
-| CON-6 | SATISFIED |
-| QA-5 | PARTIALLY SATISFIED |
-| QA-7 | SATISFIED |
+|---|-----------|---------------------|---------|---------------|
+| 1 | **CRN-1** | Establish the overall initial system structure. | **SATISFIED** | The draft decomposes the black-box HPS into ten named elements (EL-1 through EL-10) with explicit responsibilities and interfaces (IF-1 through IF-10). Three complementary views (context, component, deployment) together establish a coherent initial structure. DD-1 records the governing structural decision. |
+| 2 | **CRN-2** | Leverage team knowledge of Java, Angular, and Kafka. | **SATISFIED** | DD-2 selects Angular for EL-1; DD-3 selects Java for EL-3, EL-4, EL-5, EL-6; DD-5 selects Kafka for EL-7. All three technologies are explicitly instantiated as named elements and appear in the component and deployment views. |
+| 3 | **CON-1** | Users interact via web browser across platforms and devices. | **SATISFIED** | EL-1 is an Angular SPA delivered to the browser over HTTPS (IF-1). The deployment view shows the SPA running in the user's browser node. No platform-specific technology is introduced. DD-2 records the rationale. |
+| 4 | **CON-2** | Users managed via cloud identity service; resources hosted in cloud. | **SATISFIED** | EL-8 (Cloud Identity Service) is instantiated as an external element; IF-5 defines the OAuth 2.0 / OIDC interface between EL-2 (API Gateway) and EL-8. DD-6 records the delegation decision. All back-end elements are placed inside the "Cloud Provider" node in the deployment view. |
+| 5 | **CON-3** | Code hosted on the company's proprietary Git platform. | **PARTIALLY SATISFIED** | DD-11 records the decision and states that all HPS repositories will reside on the proprietary Git platform. However, the draft does not define the repository structure (e.g., mono-repo vs. per-module repos), nor does it show how the Git platform connects to any CI/CD pipeline. The structural implication of CON-3 is acknowledged but not elaborated. |
+| 6 | **CON-6** | Prefer a cloud-native approach. | **SATISFIED** | DD-7 selects cloud container orchestration (Kubernetes) for all back-end modules; DD-8 externalises configuration; DD-9 uses a cloud-hosted relational database; the deployment view places all elements inside a "Cloud Provider" node. The modular decomposition (DD-1) is explicitly justified against CON-6. |
+| 7 | **QA-5** | Credentials validated by identity service; role-based access enforced. | **PARTIALLY SATISFIED** | The structural boundary is established: EL-2 (API Gateway) is the single authentication enforcement point (DD-4, DD-6); IF-5 defines the OIDC/OAuth 2.0 link to EL-8; EL-5 (User Management Service) holds authorisation data. However, the draft does not specify *how* the JWT claims are mapped to per-hotel authorisation rules inside EL-5, nor does it define the authorisation flow between EL-2 and EL-5 at runtime. The security structure is present but the authorisation detail is deferred. |
+| 8 | **QA-7** | No code modifications required when migrating between non-production environments. | **SATISFIED** | DD-7 (containerised deployment) and DD-8 (externalised configuration via environment variables / cloud config service) together ensure that the same container images run in any environment with only configuration changes. This is reflected in the deployment view note and in the interface table. |
 
 ---
 
 #### Residual Issues
 
-| # | Issue | Relevant Driver(s) | Suggested Iteration |
-|---|-------|--------------------|---------------------|
-| R-1 | **Authorisation enforcement is unspecified.** The API Gateway validates the JWT (authentication), but how role/permission claims are propagated to individual services and enforced (e.g., a user can only modify hotels they are authorised for — HPS-1, HPS-2) is not defined. | QA-5 | Iteration 2 |
-| R-2 | **CON-3 is only a recorded decision, not an architectural element.** The Git repository structure and its relationship to the CI/CD pipeline are not shown in any view. | CON-3, CRN-5 | Iteration 4 |
-| R-3 | **The Channel Management adapter boundary is ambiguous.** The draft notes "(or adapter service)" for the component that pushes prices to the Channel Management System, but does not resolve this. This matters for QA-2 (reliable publication) and QA-6 (protocol extensibility). | QA-2, CON-5, QA-6 | Iteration 2 |
-| R-4 | **Reliability and availability mechanisms are absent.** QA-2 (100% reliable publication) and QA-3 (99.9% uptime) are not in scope for Iteration 1 but are not addressed at all yet. No redundancy, failover, or retry topology is shown. | QA-2, QA-3 | Iteration 3 |
-| R-5 | **Scalability topology is unspecified.** QA-4 requires the query path to scale to 1,000,000 queries/day. The Query Service is identified as the read path, but no replication, load-balancing, or caching strategy is defined. | QA-4 | Iteration 2 / 3 |
-| R-6 | **Monitoring infrastructure is absent.** QA-8 (100% of price-publication metrics collectable on demand) requires a monitoring/observability element; none is instantiated. | QA-8 | Iteration 4 |
-| R-7 | **Testability strategy is absent.** QA-9 (100% integration testing independent of external systems) requires test doubles or contract-testing infrastructure; none is defined. | QA-9 | Iteration 4 |
-| R-8 | **Data store technology choices are deferred.** DD-6 establishes per-service data ownership but does not select database technologies. This may affect QA-1 (100 ms publication latency) and QA-4 (query scalability). | QA-1, QA-4 | Iteration 2 |
+| # | Issue | Related Driver(s) | Suggested Iteration |
+|---|-------|-------------------|---------------------|
+| R-1 | **Repository and CI/CD structure not defined.** CON-3 is acknowledged (DD-11) but the number of repositories, branching strategy, and pipeline topology are unspecified. This is needed to support CRN-3 (work allocation) and CRN-5 (continuous deployment infrastructure). | CON-3, CRN-3, CRN-5 | Iteration 4 (Development and Operations) |
+| R-2 | **Authorisation flow between API Gateway and User Management Service is unspecified.** QA-5 requires that after login users only see functions they are authorised to use. The mechanism by which JWT claims are enriched or checked against per-hotel permissions in EL-5 is not yet designed. | QA-5, HPS-1, HPS-6 | Iteration 2 (Primary Functionality) |
+| R-3 | **Price publication reliability and performance not yet designed.** QA-1 (100 ms publication latency) and QA-2 (100% reliable delivery) are not in scope for Iteration 1 but the Kafka-based structure (EL-7, EL-6) only partially addresses them. The internal design of EL-3 and EL-6 — including retry logic, idempotency, and Kafka topic configuration — is deferred. | QA-1, QA-2, HPS-2 | Iteration 3 (Reliability and Availability) |
+| R-4 | **Availability and scalability mechanisms are absent.** QA-3 (99.9% uptime) and QA-4 (up to 1,000,000 queries/day) require replication, load balancing, and caching strategies that are not yet addressed. The container orchestration node in the deployment view implies these are possible but does not specify them. | QA-3, QA-4 | Iteration 3 (Reliability and Availability) |
+| R-5 | **Shared database is a structural risk.** DD-9 deliberately uses a single shared relational database for all back-end modules. This is a known trade-off that may become a bottleneck for QA-4 (scalability) and a coupling point that conflicts with future microservices extraction. It must be revisited once module boundaries are confirmed. | QA-4, CRN-4, CON-6 | Iteration 2 or 3 |
+| R-6 | **Monitorability infrastructure is absent.** QA-8 (100% of price-publication metrics collectable on demand) requires a monitoring/observability component (e.g., metrics endpoint, tracing, log aggregation). No such element has been introduced yet. | QA-8 | Iteration 4 (Development and Operations) |
+| R-7 | **Testability strategy is absent.** QA-9 (100% integration testing independent of external systems) requires test doubles or contract-testing mechanisms for EL-8 (Cloud Identity) and EL-9 (Channel Management System). No such strategy has been defined. | QA-9 | Iteration 4 (Development and Operations) |
+| R-8 | **Work allocation across the team is unaddressed.** CRN-3 requires that the architecture supports parallel development by team members. The module decomposition (EL-3 through EL-6) provides a natural basis for this, but explicit team-to-module assignments and interface contracts have not been defined. | CRN-3 | Iteration 4 (Development and Operations) |
 
 ---
 
 #### Concrete Revisions to the Draft
 
-##### Revision 1 — Elaborate QA-5 authorisation in Step 5 (addresses R-1)
+##### Revision 1 — Strengthen DD-11 to partially address CON-3 more concretely
+**Current state:** DD-11 simply states "all HPS repositories will reside on the proprietary Git platform."
+**Proposed revision:** Add a note to DD-11 stating that the repository structure (one repo per deployable module: SPA, Pricing Service, Hotel & Rate Management Service, User Management Service, Price Publication Consumer, and one infrastructure-as-code repo) is a candidate structure to be confirmed in Iteration 4. This makes the partial satisfaction of CON-3 more honest and gives Iteration 4 a concrete starting point.
 
-Add the following to the Step 5 interfaces table:
+##### Revision 2 — Add an interface between API Gateway and User Management Service for authorisation checks
+**Current state:** IF-4 routes user-management *administration* requests from EL-2 to EL-5, but there is no interface defined for the runtime authorisation check (i.e., "does this JWT holder have permission to manage hotel X?").
+**Proposed revision:** Add **IF-11: EL-2 → EL-5, HTTP/REST, purpose: per-request authorisation check** to the interface table, with a note that the detailed flow is deferred to Iteration 2. This makes QA-5 more than partially satisfied at the structural level without over-specifying the mechanism prematurely.
 
-> **JWT claims propagation:** The API Gateway forwards the validated JWT (containing user identity and role/permission claims) as a request header to each back-end service. Each service is responsible for checking the relevant claims before executing a business operation (e.g., the Pricing Service checks that the requesting user is authorised to modify the selected hotel). The User Management Service is the authoritative source of permission data, which is embedded in the JWT at token-issuance time by the Identity Service.
-
-This makes the authorisation side of QA-5 architecturally traceable without requiring a new element.
-
-##### Revision 2 — Resolve the Channel Management adapter ambiguity in Step 5 (addresses R-3)
-
-Replace the parenthetical "(or adapter service)" with a concrete decision:
-
-> **DD-3a (new):** A dedicated **Channel Management Adapter** component is introduced within the Cloud-Hosted HPS boundary. It consumes price-change events from Kafka and pushes them to the Channel Management System via REST (CON-5). Separating this adapter from the Pricing Service means the Pricing Service is not coupled to the external system's protocol, which supports QA-6 (adding a new protocol later requires only a new adapter, not changes to the Pricing Service).
-
-Update the container view to show this adapter as a distinct component consuming from Kafka and calling the Channel Management System.
-
-##### Revision 3 — Add a note on CON-3 in Step 5 (addresses R-2, partially)
-
-Add a brief infrastructure note:
-
-> **DD-10a (new):** All service source code is organised as separate repositories (or a monorepo with per-service modules) on the proprietary Git platform (CON-3). The exact CI/CD pipeline structure is deferred to Iteration 4 (CRN-5), but the Git platform is the single source of truth for all deployable artefacts.
-
-This makes CON-3 architecturally traceable beyond a bare recorded decision, without over-specifying CI/CD details that belong in Iteration 4.
+##### Revision 3 — No other revisions needed
+All remaining residual issues (R-3 through R-8) are correctly scoped to Iterations 2–4 per the iteration plan. Addressing them now would violate the iteration boundaries. The three views are syntactically valid PlantUML and render meaningful diagrams. The element and interface tables are internally consistent. The trade-off between Candidates A, B, and C is explicit and traceable to named drivers.
 
 ---
 
-*No other revisions are needed for this iteration. Residual issues R-4 through R-8 are correctly deferred to Iterations 2, 3, and 4 per the iteration plan.*
+#### Summary Judgement
+
+The draft successfully establishes the overall system structure (CRN-1) and is internally consistent. Six of the eight in-scope drivers are **SATISFIED**; two (CON-3, QA-5) are **PARTIALLY SATISFIED** due to deliberate deferral of detail that belongs in later iterations. Two targeted revisions (above) would raise the draft's quality without overstepping the iteration boundary. No driver is **UNSATISFIED**.
 
 ---
 
 ## Iteration 2 — Identifying the Structures to Support Primary Functionality
 
-_revise turn 6 @ 2026-06-08T17:46:24.094046Z_  
-_reflect turn 5 @ 2026-06-08T17:45:04.072105Z_
+_revise turn 6 @ 2026-06-09T04:31:55.801969Z_  
+_reflect turn 5 @ 2026-06-09T04:29:26.704959Z_
 
 ### ADD Steps 2..6 (revised design)
 
 ### ADD Step 2 — Iteration Goal & Selected Drivers
 
-**Iteration Goal:** Decompose the architectural elements established in Iteration 1 into finer-grained components that realize all six primary use cases (HPS-1 through HPS-6) and satisfy the 100 ms price-publication performance requirement (QA-1). The decomposition must respect the REST-first integration constraint (CON-5) and leverage the team's existing technology knowledge (CRN-2).
+**Iteration Goal:** Decompose the architectural elements identified in Iteration 1 into finer-grained components that realize all six primary use cases (HPS-1 through HPS-6) and satisfy the 100 ms price-publication performance requirement (QA-1). The decomposition must respect the REST-first integration constraint (CON-5) and leverage the team's existing technology knowledge (CRN-2).
 
 **Selected Drivers:**
 
 | Driver | Description |
 |--------|-------------|
-| HPS-1 | Login — credential validation via User Identity Service; post-login access scoped to authorized hotels |
-| HPS-2 | Modify prices — recompute rates, support simulation, publish to channel management |
-| HPS-3 | Query prices — via UI or external query API |
+| HPS-1 | Login — credential validation via user identity service |
+| HPS-2 | Modify prices — recompute rates, simulate, publish to channel management |
+| HPS-3 | Query prices — via UI or query API |
 | HPS-4 | Manage hotels — hotel info, tax rates, room types |
 | HPS-5 | Manage rates — rate definitions and business rules |
 | HPS-6 | Manage users — user permission management |
-| QA-1  | Price publication available for query within 100 ms of base price change |
-| CON-5 | Initial integration via REST; extensible to other protocols later |
+| QA-1  | Price publication within 100 ms after base price change |
+| CON-5 | Initial integration via REST APIs; later may need other protocols |
 | CRN-2 | Leverage Java, Angular, Kafka |
 
 ---
 
 ### ADD Step 3 — Element(s) to Refine
 
-From Iteration 1, the following top-level elements were established:
+From Iteration 1, the overall system structure was established as a **cloud-native, microservices-based architecture** with the following top-level elements:
 
-- **Web Frontend** (Angular SPA)
-- **API Gateway**
-- **Backend Services** (a single backend block, cloud-hosted)
-- **External Systems**: User Identity Service, Channel Management System
-- **Message Broker** (Kafka)
-- **Data Store(s)**
+1. **Frontend (Angular SPA)** — browser-based UI
+2. **API Gateway** — single entry point for all client requests
+3. **Backend Services layer** — business logic services
+4. **Messaging Infrastructure (Kafka)** — asynchronous event bus
+5. **Data Stores** — persistent storage per service
+6. **External Systems** — Cloud Identity Service, Channel Management System
 
 The elements refined in this iteration are:
 
-1. **API Gateway** — decomposed into the specific API surfaces it exposes (management routes, query routes, auth delegation).
-2. **Backend Services** — decomposed into distinct service components, each owning a bounded functional area aligned with the use cases.
-3. **Data Store(s)** — assigned to the appropriate service components.
-4. **Message Broker (Kafka)** — topics and producer/consumer roles assigned to specific components (driven by QA-1).
+- **API Gateway** — to expose the correct endpoint groups for each use case
+- **Backend Services layer** — decomposed into specific services aligned with functional domains
+- **Messaging Infrastructure (Kafka)** — specific topics, producers, and consumers defined for price publication (QA-1) and configuration propagation (HPS-4, HPS-5)
 
-The **Web Frontend** and **External Systems** are treated as boundary elements; their interfaces to the backend are defined here but they are not decomposed further.
-
----
-
-### ADD Step 4 — Design Concepts: Candidates, Chosen Concepts, and Rationale
-
-#### 4.1 Backend Decomposition Strategy
-
-**Candidate A — Monolithic Backend.**
-All use cases handled by a single deployable unit. Simple initially, but creates a single point of failure, prevents independent scaling, and conflicts with QA-3, QA-4, and CRN-4.
-
-**Candidate B — Full Microservices.**
-Each bounded context is a fully independent deployable with its own data store. Maximum flexibility, but high operational overhead conflicts with the 6-month delivery window (CON-4) and introduces risk for a team without established microservices operations.
-
-**Candidate C — Modular Service-Oriented Decomposition (chosen).**
-The backend is decomposed into well-defined, loosely coupled service modules that are independently developable and testable (CRN-3, QA-9) but deployed as a small number of deployable units. The **Price Service** is kept as a separate deployable to isolate the hot read/write path (QA-1, QA-4) from the administrative path. All management concerns (HPS-4, HPS-5, HPS-6) are co-deployed in a single **Management Service** to reduce operational complexity within the delivery window.
-
-**Trade-off:** Co-deploying management concerns reduces operational overhead at the cost of some independent scalability for those functions. This is acceptable because management operations are low-frequency compared to price queries.
+The **Frontend (Angular SPA)** is refined only to the extent of identifying which backend endpoints it calls; its internal structure is deferred.
 
 ---
 
-#### 4.2 Price Publication Mechanism (QA-1)
+### ADD Step 4 — Candidate Design Concepts and Chosen Concepts with Rationale
 
-**Candidate A — Synchronous REST chain.**
-Price Modification → REST call updates query store → REST call to Channel Management. Latency is additive and dependent on external system response time; the 100 ms budget cannot be reliably met. Rejected.
+#### 4.1 Decomposition of Backend Services
 
-**Candidate B — Asynchronous event-driven publication via Kafka (chosen).**
-On price commit, the Price Service publishes a `PriceUpdated` event to a Kafka topic. A **Price Publication Consumer** updates the Price Read Store (Redis) by consuming this event; a **Channel Management Adapter** also consumes the event and pushes to the external system asynchronously. The query-store update is decoupled from the external push, allowing the 100 ms SLA to be met for internal query availability (QA-1) while the channel push proceeds independently (QA-2). This directly leverages CRN-2 (Kafka).
+**Candidate A — Monolithic backend service**
+All use cases handled in a single deployable unit.
+- *Pro:* Simple deployment, no inter-service latency.
+- *Con:* Contradicts the cloud-native constraint (CON-6), prevents independent scaling of the query path (QA-4), and makes it harder to allocate work across the team (CRN-3). Introduces technical debt (CRN-4).
 
-**Latency budget justification (QA-1):**
+**Candidate B — Domain-aligned microservices**
+Separate services per functional domain: Auth, Price Management, Price Query, Hotel Management, Rate Management, User Management, and a dedicated Channel Management Adapter.
+- *Pro:* Aligns with CON-6 (cloud-native), enables independent scaling of the query path (QA-4), supports team work allocation (CRN-3), and isolates the performance-critical price-publication path (QA-1).
+- *Con:* Higher operational complexity; mitigated by cloud-native tooling (CON-6, CRN-2).
 
-| Step | Estimated Latency |
-|------|-------------------|
-| Price Service → Kafka publish (`acks=1`) | ~5–10 ms |
-| Kafka → Consumer poll (poll interval ≤ 10 ms, configurable) | ~5–10 ms |
-| Consumer → Redis write | ~1–2 ms |
-| **Total (worst case)** | **~22 ms** |
-
-The worst-case estimate of ~22 ms is well within the 100 ms budget, leaving margin for network jitter and GC pauses under normal operation. The consumer poll interval is a key tuning parameter and must be set to ≤ 10 ms in the deployment configuration.
-
-**Trade-off:** Introduces eventual consistency between the Price Service write path and the Price Read Store. The window of inconsistency is bounded by the latency budget above (~22 ms worst case), which is acceptable given the 100 ms SLA.
+**✅ Chosen: Candidate B — Domain-aligned microservices**
+*Rationale:* Drivers QA-1, QA-4, CON-6, and CRN-3 all push toward decomposition. The team already knows Java and Kafka (CRN-2), which are well-suited to building and operating microservices.
 
 ---
 
-#### 4.3 Query API Exposure (CON-5, QA-4, QA-6)
+#### 4.2 Price Publication Mechanism (QA-1 — 100 ms)
 
-**Chosen:** A dedicated **Query API** module sits behind the API Gateway and serves price queries from Redis (Price Read Store). This isolates the read path from the write path. The API Gateway routes `/api/v1/prices/*` to the Query API and `/management/*` to the Management Service. The protocol adapter is a thin layer at the API Gateway / Query API boundary, anticipating future protocol additions (QA-6) without touching core components.
+**Candidate A — Synchronous REST chain**
+Price Management Service calls Channel Management and updates the query store synchronously.
+- *Pro:* Simple to reason about.
+- *Con:* Cumulative latency of sequential REST calls makes the 100 ms budget very difficult to meet (QA-1). Also undermines reliability if any downstream call fails (QA-2).
 
----
+**Candidate B — Event-driven publication via Kafka**
+When a price change is committed, Price Management Service publishes a `PriceUpdated` event to a Kafka topic. Price Query Service and Channel Management Adapter consume the event independently and in parallel.
+- *Pro:* Decouples producers from consumers; parallel consumption keeps end-to-end latency well within 100 ms (QA-1). Kafka's durable log supports QA-2. Aligns with CRN-2 (team knows Kafka).
+- *Con:* Eventual consistency between write and read paths; acceptable because QA-1 specifies publication within 100 ms, not strict synchronous consistency.
 
-#### 4.4 Authentication and Authorization (HPS-1, QA-5)
-
-**Chosen:** The API Gateway delegates authentication to the **User Identity Service** (CON-2) by validating JWT tokens on every inbound request. The Angular SPA obtains a JWT by authenticating directly with the User Identity Service at login time. The Management Service enforces hotel-level authorization (which hotels a user may modify) as a second layer, using a local `user_permissions` table in the Management DB that maps identity-service user IDs to hotel-access rights. No credentials are stored in HPS itself.
-
----
-
-#### 4.5 User Management Boundary (HPS-6)
-
-**Chosen:** HPS-6 ("Manage users") is scoped to managing **local permission mappings** only. The Management Service writes to a `user_permissions` table in the Management DB, mapping cloud-identity user IDs (from CON-2) to hotel-access rights. Creation and deletion of user accounts in the cloud identity provider is out of scope for HPS and is performed through the cloud provider's own tooling. This avoids introducing an outbound write interface to the User Identity Service from HPS, reducing coupling.
-
----
-
-#### 4.6 Price Read Store Technology (QA-1, QA-4)
-
-**Chosen: Redis.**
-Redis provides sub-millisecond read latency (supporting QA-1 and QA-4), supports horizontal scaling via clustering, and is a well-understood technology compatible with Java backends (CRN-2). The interface to Redis (IF-10, IF-11) is encapsulated behind a repository abstraction, keeping the core components technology-agnostic and allowing substitution if needed (CRN-4).
+**✅ Chosen: Candidate B — Event-driven publication via Kafka**
+*Rationale:* QA-1 (100 ms), QA-2 (reliability), and CRN-2 (Kafka expertise) all favour this approach. The trade-off of eventual consistency is explicitly acceptable given the scenario wording.
 
 ---
 
-#### 4.7 Price Simulation (HPS-2)
+#### 4.3 REST API Layer (CON-5 / QA-6)
 
-**Chosen:** A `SimulatePrice` operation is added to the Price Service as a dedicated, stateless endpoint. It invokes the Rate Recomputation Engine in dry-run mode — computing projected prices using the submitted base price and current rate definitions — but does **not** persist to the Price DB or publish to Kafka. The projected prices are returned directly to the caller. This keeps simulation logic co-located with the recomputation logic, avoiding duplication.
+**Candidate A — Services expose REST directly to the frontend**
+Each service has its own public REST endpoint.
+- *Con:* Couples the frontend to individual service addresses; complicates security (QA-5) and future protocol addition (QA-6).
+
+**Candidate B — API Gateway with service-specific route groups**
+The API Gateway routes requests to the appropriate backend service. Each service exposes an internal REST interface consumed only by the gateway.
+- *Pro:* Single public surface for security enforcement (QA-5); adding a gRPC endpoint later (QA-6) only requires a new gateway route or adapter, not changes to core services.
+
+**✅ Chosen: Candidate B — API Gateway with route groups**
+*Rationale:* CON-5, QA-5, and QA-6 all support centralising protocol handling at the gateway.
 
 ---
 
@@ -480,151 +552,345 @@ Redis provides sub-millisecond read latency (supporting QA-1 and QA-4), supports
 
 #### 5.1 Instantiated Elements
 
-| Element | Type | Responsibility |
-|---------|------|----------------|
-| **Angular SPA** | Frontend | Renders UI for all use cases (HPS-1..HPS-6); obtains JWT from User Identity Service at login; communicates with API Gateway over HTTPS/REST |
-| **API Gateway** | Infrastructure | Single entry point; routes requests to backend services; validates JWT on every request via User Identity Service; enforces TLS |
-| **Management Service** | Backend service | Handles HPS-4 (hotel management), HPS-5 (rate management), HPS-6 (local user-permission mappings); enforces hotel-level authorization using `user_permissions` table |
-| **Price Service** | Backend service | Handles HPS-2 (price modification, rate recomputation, simulation via `SimulatePrice`); publishes `PriceUpdated` events to Kafka; persists authoritative price records in Price DB |
-| **Rate Recomputation Engine** | Component within Price Service | Computes all rate and room-type prices from a base price and rate definitions; used by both the modify and simulate operations |
-| **Query API** | Backend module | Handles HPS-3 (price queries via UI and external API); reads from Redis Price Read Store; exposes `GET /api/v1/prices/{hotelId}/{date}` |
-| **Price Publication Consumer** | Kafka consumer | Consumes `price-updates` topic; writes updated prices to Redis Price Read Store within the 100 ms budget (QA-1) |
-| **Channel Management Adapter** | Kafka consumer / REST client | Consumes `price-updates` topic; pushes price changes to external Channel Management System via REST (CON-5) |
-| **Management DB** | Data store | Relational database; stores hotel data, tax rates, room types, rate definitions, and `user_permissions` table (owned by Management Service) |
-| **Price DB** | Data store | Relational/document store; stores authoritative price records (owned by Price Service) |
-| **Price Read Store (Redis)** | Data store | Low-latency read store; updated by Price Publication Consumer; queried by Query API; sub-millisecond reads support QA-1 and QA-4 |
-| **Kafka Broker** | Messaging infrastructure | Hosts `price-updates` topic; decouples Price Service from downstream consumers (CRN-2) |
-| **User Identity Service** | External system | Issues JWTs on credential submission; validates tokens on request from API Gateway (CON-2) |
-| **Channel Management System** | External system | Receives pushed price updates via REST (CON-5) |
+| Element | Type | Responsibilities |
+|---------|------|-----------------|
+| **Angular SPA** | Frontend | Renders login, price modification, price query, hotel/rate/user management UIs. Communicates exclusively with the API Gateway over HTTPS/REST. |
+| **API Gateway** | Infrastructure | Routes inbound REST requests to the correct backend service. Validates JWT bearer tokens on every request. Exposes versioned REST route groups. Acts as the single protocol-translation point for future non-REST endpoints (QA-6). |
+| **Auth Service** | Microservice | Mediates login flow (HPS-1): redirects to Cloud Identity Service, validates JWT tokens, returns session context. Enforces per-hotel authorization checks. |
+| **Price Management Service** | Microservice | Handles HPS-2: accepts price-change commands, runs rate recomputation (all rates and room types from the new base price), supports price simulation (preview without persistence or publication), persists committed prices, publishes `PriceUpdated` events to Kafka. Consumes `RateUpdated` and `HotelUpdated` events to keep its local rule and configuration context current. |
+| **Price Query Service** | Microservice | Handles HPS-3: maintains a read-optimized price cache updated by consuming `PriceUpdated` events; serves price queries via REST query API to both UI and external systems. |
+| **Hotel Management Service** | Microservice | Handles HPS-4: CRUD for hotel entities, tax rates (sub-resource), and room types (sub-resource). Publishes `HotelUpdated` events when hotel configuration changes. |
+| **Rate Management Service** | Microservice | Handles HPS-5: CRUD for rate definitions and business rules. Publishes `RateUpdated` events consumed by Price Management Service. |
+| **User Management Service** | Microservice | Handles HPS-6: manages user permissions via the Cloud Identity Service API. |
+| **Channel Management Adapter** | Microservice / Adapter | Consumes `PriceUpdated` events from Kafka and pushes price updates to the external Channel Management System via REST (CON-5). Isolates the external integration concern from core services. |
+| **Kafka Broker** | Messaging Infrastructure | Hosts topics: `price.updated`, `hotel.updated`, `rate.updated`. Provides durable, ordered, at-least-once event delivery. |
+| **Price DB** | Data Store | Write-side persistent store for Price Management Service (relational, per-service isolation). |
+| **Price Cache / Read DB** | Data Store | Read-optimized store for Price Query Service (low-latency key-value store). |
+| **Hotel DB** | Data Store | Persistent store for Hotel Management Service. |
+| **Rate DB** | Data Store | Persistent store for Rate Management Service. |
+| **Cloud Identity Service** | External | Validates user credentials and issues JWT tokens (CON-2). Stores user permission data. |
+| **Channel Management System** | External | Receives pushed price updates from the Channel Management Adapter. |
 
 ---
 
 #### 5.2 Interface Definitions
 
-| ID | From | To | Protocol | Description |
-|----|------|----|----------|-------------|
-| IF-01 | Angular SPA | API Gateway | HTTPS / REST | All UI traffic; JWT in `Authorization: Bearer` header |
-| IF-02 | External Query Client | API Gateway | HTTPS / REST | `GET /api/v1/prices/{hotelId}/{date}` (CON-5) |
-| IF-03 | Angular SPA | User Identity Service | HTTPS / REST | Credential submission at login; JWT returned (HPS-1) |
-| IF-04 | API Gateway | User Identity Service | HTTPS / REST | JWT validation / JWKS endpoint (CON-2) |
-| IF-05 | API Gateway | Management Service | HTTP / REST (internal) | Routes `/management/*` |
-| IF-06 | API Gateway | Query API | HTTP / REST (internal) | Routes `/api/v1/prices/*` |
-| IF-07 | API Gateway | Price Service | HTTP / REST (internal) | Routes `/prices/modify` and `/prices/simulate` |
-| IF-08 | Management Service | Management DB | JDBC | Read/write hotel, rate, user-permission data |
-| IF-09 | Price Service | Price DB | JDBC | Read/write authoritative price records |
-| IF-10 | Price Service | Management Service | HTTP / REST (internal) | `GET /management/rates/{hotelId}` — fetch rate definitions for recomputation |
-| IF-11 | Price Service | Kafka `price-updates` | Kafka Producer API | Publishes `PriceUpdated` event on every committed price change |
-| IF-12 | Price Publication Consumer | Kafka `price-updates` | Kafka Consumer API | Consumes `PriceUpdated` events |
-| IF-13 | Price Publication Consumer | Price Read Store (Redis) | Redis client (Java) | Writes updated prices; encapsulated behind repository abstraction |
-| IF-14 | Query API | Price Read Store (Redis) | Redis client (Java) | Reads prices for query responses; encapsulated behind repository abstraction |
-| IF-15 | Channel Management Adapter | Kafka `price-updates` | Kafka Consumer API | Consumes `PriceUpdated` events |
-| IF-16 | Channel Management Adapter | Channel Management System | HTTPS / REST | `POST /prices` — pushes price update (CON-5) |
+| Interface | Protocol | Direction | Description |
+|-----------|----------|-----------|-------------|
+| SPA → API Gateway | HTTPS / REST | Outbound from SPA | All UI-initiated calls; JWT bearer token in `Authorization` header |
+| API Gateway → Auth Service | HTTP / REST (internal) | Inbound to Auth | `POST /auth/login`, `GET /auth/validate` |
+| API Gateway → Price Management Service | HTTP / REST (internal) | Inbound to PMS | `POST /prices/{hotelId}` (commit change), `POST /prices/{hotelId}/simulate` (preview — no persistence, no event) |
+| API Gateway → Price Query Service | HTTP / REST (internal) | Inbound to PQS | `GET /prices/{hotelId}?date={date}` |
+| API Gateway → Hotel Management Service | HTTP / REST (internal) | Inbound to HMS | `GET/POST/PUT/DELETE /hotels/{hotelId}`, `GET/POST/PUT/DELETE /hotels/{hotelId}/tax-rates`, `GET/POST/PUT/DELETE /hotels/{hotelId}/room-types` |
+| API Gateway → Rate Management Service | HTTP / REST (internal) | Inbound to RMS | `GET/POST/PUT/DELETE /rates/{rateId}` |
+| API Gateway → User Management Service | HTTP / REST (internal) | Inbound to UMS | `GET/POST/PUT /users/{userId}/permissions` |
+| Price Management Service → Kafka | Kafka Producer | Outbound | Publishes to topic `price.updated` (payload: hotelId, date, recomputed rates[]) |
+| Hotel Management Service → Kafka | Kafka Producer | Outbound | Publishes to topic `hotel.updated` (payload: hotelId, changed fields) |
+| Rate Management Service → Kafka | Kafka Producer | Outbound | Publishes to topic `rate.updated` (payload: rateId, updated rule definition) |
+| Price Query Service ← Kafka | Kafka Consumer | Inbound | Subscribes to `price.updated`; updates Price Cache / Read DB |
+| Channel Management Adapter ← Kafka | Kafka Consumer | Inbound | Subscribes to `price.updated`; forwards to Channel Management System |
+| **Price Management Service ← Kafka** | Kafka Consumer | Inbound | Subscribes to `hotel.updated`; refreshes local hotel-configuration context (room types, tax rates) used in rate recomputation |
+| Price Management Service ← Kafka | Kafka Consumer | Inbound | Subscribes to `rate.updated`; refreshes local rate business-rule context |
+| Channel Management Adapter → Channel Management System | HTTPS / REST | Outbound | Pushes price updates (CON-5) |
+| Auth Service ↔ Cloud Identity Service | HTTPS / REST | Bidirectional | Token issuance and validation (CON-2) |
+| User Management Service → Cloud Identity Service | HTTPS / REST | Outbound | Permission management (CON-2) |
+
+---
+
+#### 5.3 Price Simulation Contract (HPS-2 elaboration)
+
+`POST /prices/{hotelId}/simulate`
+
+- **Input:** Same request payload as the commit endpoint — new base price, target date range.
+- **Processing:** Price Management Service runs the full rate-recomputation logic against the new base price using the current rate rules and hotel configuration held in its local context.
+- **Output:** A preview response containing the recomputed prices for all rates and room types, clearly labelled as a simulation result.
+- **Side effects:** None — no write to Price DB, no event published to Kafka, no notification to Channel Management System.
+- **Purpose:** Allows the business user to inspect the effect of a price change before committing it (HPS-2 requirement: "The system allows simulating a price change before applying it").
 
 ---
 
 ### ADD Step 6 — Views and Design Decisions
 
-#### View 1 — Component & Connector View
+#### View 1 — Component & Connector View (Primary Functional Flows)
 
 ```plantuml
 @startuml HPS_Iteration2_CC
 
 skinparam componentStyle rectangle
 skinparam defaultFontSize 12
-skinparam ArrowColor #444444
-skinparam ComponentBorderColor #444444
 
 actor "Business User /\nAdministrator" as User
-actor "External Query\nClient" as ExtClient
+actor "External System" as ExtSys
 
-cloud "Cloud (HPS)" {
-
-  component "Angular SPA" as SPA
-
-  component "API Gateway" as GW
-
-  package "Management Service" as MgmtSvc {
-    component "Hotel Controller" as HotelCtrl
-    component "Rate Controller" as RateCtrl
-    component "User Controller" as UserCtrl
-    component "Auth Filter" as AuthFilter
-  }
-
-  package "Price Service" as PriceSvc {
-    component "Price Controller" as PriceCtrl
-    component "Rate Recomputation\nEngine" as RateEngine
-    component "Price Event Publisher" as EventPub
-  }
-
-  package "Query API" as QueryAPI {
-    component "Price Query\nController" as QueryCtrl
-  }
-
-  package "Price Publication\nConsumer" as PubConsumer {
-    component "Price Cache\nUpdater" as CacheUpdater
-  }
-
-  package "Channel Management\nAdapter" as CMAAdapter {
-    component "Channel Push\nWorker" as PushWorker
-  }
-
-  database "Management DB" as MgmtDB
-  database "Price DB" as PriceDB
-  database "Price Read Store\n(Redis)" as Redis
-
-  queue "Kafka\nprice-updates" as KafkaTopic
-
+cloud "Cloud Provider" {
+  component "Cloud Identity\nService" as CIS
+  component "Channel Management\nSystem" as CMS
 }
 
-component "User Identity\nService" as IdSvc
-component "Channel Management\nSystem" as CMS
+package "HPS — Frontend" {
+  component "Angular SPA" as SPA
+}
 
-' User and external client entry points
-User --> SPA : uses (browser)
-SPA --> GW : HTTPS/REST IF-01
-ExtClient --> GW : HTTPS/REST IF-02
+package "HPS — API Layer" {
+  component "API Gateway" as GW
+}
 
-' Login: SPA authenticates directly with Identity Service
-SPA --> IdSvc : credential submission IF-03
+package "HPS — Backend Services" {
+  component "Auth Service" as AUTH
+  component "Price Management\nService" as PMS
+  component "Price Query\nService" as PQS
+  component "Hotel Management\nService" as HMS
+  component "Rate Management\nService" as RMS
+  component "User Management\nService" as UMS
+  component "Channel Management\nAdapter" as CMA
+}
 
-' Gateway validates tokens
-GW --> IdSvc : JWT validation IF-04
+package "HPS — Messaging" {
+  queue "Kafka\nprice.updated" as KPU
+  queue "Kafka\nhotel.updated" as KHU
+  queue "Kafka\nrate.updated" as KRU
+}
 
-' Gateway routing
-GW --> MgmtSvc : /management/* IF-05
-GW --> QueryAPI : /api/v1/prices/* IF-06
-GW --> PriceSvc : /prices/modify\n/prices/simulate IF-07
+package "HPS — Data Stores" {
+  database "Price DB" as PDB
+  database "Price Cache /\nRead DB" as PCR
+  database "Hotel DB" as HDB
+  database "Rate DB" as RDB
+}
 
-' Management Service internals
-AuthFilter --> HotelCtrl
-AuthFilter --> RateCtrl
-AuthFilter --> UserCtrl
-MgmtSvc --> MgmtDB : JDBC IF-08
+User --> SPA       : HTTPS
+ExtSys --> GW      : REST (HPS-3)
+SPA --> GW         : HTTPS / REST
 
-' Price Service internals
-PriceCtrl --> RateEngine : recompute / simulate
-PriceCtrl --> EventPub : publish on commit (modify only)
-PriceSvc --> PriceDB : JDBC IF-09
-PriceSvc --> MgmtSvc : fetch rate definitions IF-10
+GW --> AUTH        : REST /auth
+GW --> PMS         : REST /prices (commit & simulate)
+GW --> PQS         : REST /prices (query)
+GW --> HMS         : REST /hotels
+GW --> RMS         : REST /rates
+GW --> UMS         : REST /users
 
-' Kafka publication
-EventPub --> KafkaTopic : produce PriceUpdated IF-11
+AUTH --> CIS       : HTTPS / REST
 
-' Price Publication Consumer
-KafkaTopic --> CacheUpdater : consume IF-12
-CacheUpdater --> Redis : write IF-13
+PMS --> PDB        : read/write
+PMS --> KPU        : publish PriceUpdated
 
-' Query path
-QueryCtrl --> Redis : read IF-14
+HMS --> HDB        : read/write
+HMS --> KHU        : publish HotelUpdated
 
-' Channel Management Adapter
-KafkaTopic --> PushWorker : consume IF-15
-PushWorker --> CMS : HTTPS/REST IF-16
+RMS --> RDB        : read/write
+RMS --> KRU        : publish RateUpdated
+
+KPU --> PQS        : consume
+KPU --> CMA        : consume
+
+KHU --> PMS        : consume HotelUpdated\n(refresh config context)
+KRU --> PMS        : consume RateUpdated\n(refresh rule context)
+
+PQS --> PCR        : read/write
+
+CMA --> CMS        : HTTPS / REST
+
+UMS --> CIS        : HTTPS / REST
 
 @enduml
 ```
 
-### ADD Step 7 — Self-Reflection
+---
+
+#### View 2 — Sequence Diagram: HPS-2 Modify Prices — Commit Flow with Latency Budget (QA-1)
+
+```plantuml
+@startuml HPS_Iteration2_Seq_ModifyPrices
+
+skinparam sequenceMessageAlign center
+skinparam defaultFontSize 12
+
+actor "Business User" as User
+participant "Angular SPA" as SPA
+participant "API Gateway" as GW
+participant "Price Management\nService" as PMS
+participant "Price DB" as PDB
+queue     "Kafka\nprice.updated" as KPU
+participant "Price Query\nService" as PQS
+participant "Price Cache" as PCR
+participant "Channel Mgmt\nAdapter" as CMA
+participant "Channel Mgmt\nSystem" as CMS
+
+User -> SPA  : Enter new base price\nfor hotel / date
+SPA  -> GW   : POST /prices/{hotelId}\n(JWT token)
+GW   -> PMS  : POST /prices/{hotelId}
+
+note over PMS : Budget segment A\n≤ 20 ms\nRecompute all rate prices\nfrom new base price
+
+PMS  -> PMS  : Recompute all rate prices\nfrom new base price\n(uses local rule + config context)
+PMS  -> PDB  : Persist committed prices
+
+note over KPU : Budget segment B\n≤ 10 ms\nKafka publish + broker latency
+
+PMS  -> KPU  : Publish PriceUpdated event\n(hotelId, date, rates[])
+
+note over KPU : QA-1 clock starts here.\nTotal budget: 100 ms.\nSegments A+B consumed: ≤ 30 ms.\nRemaining for consumers: ≤ 70 ms.
+
+par Parallel consumers — budget segment C ≤ 20 ms each
+  KPU -> PQS : Consume PriceUpdated
+  PQS -> PCR : Update price cache
+  note over PCR : Prices now queryable\nEnd-to-end ≤ 50 ms\n(well within 100 ms — QA-1)
+else
+  KPU -> CMA : Consume PriceUpdated
+  CMA -> CMS : POST price update (REST)
+end
+
+PMS --> GW   : 200 OK
+GW  --> SPA  : 200 OK
+SPA --> User : Confirmation displayed
+
+@enduml
+```
+
+---
+
+#### View 3 — Sequence Diagram: HPS-2 Simulate Price (No Side Effects)
+
+```plantuml
+@startuml HPS_Iteration2_Seq_SimulatePrice
+
+skinparam sequenceMessageAlign center
+skinparam defaultFontSize 12
+
+actor "Business User" as User
+participant "Angular SPA" as SPA
+participant "API Gateway" as GW
+participant "Price Management\nService" as PMS
+
+User -> SPA : Enter proposed base price\n(simulation mode)
+SPA  -> GW  : POST /prices/{hotelId}/simulate\n(JWT token)
+GW   -> PMS : POST /prices/{hotelId}/simulate
+
+note over PMS : Uses current local rule\nand config context.\nNo DB write.\nNo Kafka event.
+
+PMS  -> PMS : Recompute all rate prices\nfrom proposed base price
+
+PMS --> GW  : 200 OK\n{ simulation: true,\n  rates: [ {rateId, previewPrice}, … ] }
+GW  --> SPA : 200 OK { simulation preview }
+SPA --> User : Display preview prices\n(not yet applied)
+
+@enduml
+```
+
+---
+
+#### View 4 — Sequence Diagram: HPS-3 Query Prices
+
+```plantuml
+@startuml HPS_Iteration2_Seq_QueryPrices
+
+skinparam sequenceMessageAlign center
+skinparam defaultFontSize 12
+
+actor "User / External System" as Caller
+participant "API Gateway" as GW
+participant "Price Query\nService" as PQS
+participant "Price Cache /\nRead DB" as PCR
+
+Caller -> GW  : GET /prices/{hotelId}?date={date}\n(REST — CON-5)
+GW     -> PQS : GET /prices/{hotelId}?date={date}
+PQS    -> PCR : Lookup price record
+PCR   --> PQS : Price record
+PQS   --> GW  : 200 OK { hotelId, date, rates[] }
+GW    --> Caller : 200 OK { hotelId, date, rates[] }
+
+@enduml
+```
+
+---
+
+#### View 5 — Sequence Diagram: HPS-1 Login
+
+```plantuml
+@startuml HPS_Iteration2_Seq_Login
+
+skinparam sequenceMessageAlign center
+skinparam defaultFontSize 12
+
+actor "User" as User
+participant "Angular SPA" as SPA
+participant "API Gateway" as GW
+participant "Auth Service" as AUTH
+participant "Cloud Identity\nService" as CIS
+
+User -> SPA  : Enter credentials
+SPA  -> GW   : POST /auth/login\n{ username, password }
+GW   -> AUTH : POST /auth/login
+
+AUTH -> CIS  : Validate credentials\n(HTTPS / REST — CON-2)
+CIS --> AUTH : JWT token (on success)
+
+AUTH -> AUTH : Extract authorized hotel list\nfrom token claims
+AUTH --> GW  : 200 OK { jwt, authorizedHotels[] }
+GW  --> SPA  : 200 OK { jwt, authorizedHotels[] }
+SPA --> User : Grant access;\nrender only authorized hotels
+
+@enduml
+```
+
+---
+
+#### Design Decisions
+
+| ID | Decision | Rationale | Drivers |
+|----|----------|-----------|---------|
+| DD-2.1 | Decompose the backend into domain-aligned microservices: Auth, Price Management, Price Query, Hotel Management, Rate Management, User Management, Channel Management Adapter | Enables independent scaling of the query path, isolates the performance-critical publication path, and supports parallel team work allocation. Avoids a monolith that would contradict cloud-native goals. | CON-6, QA-1, QA-4, CRN-2, CRN-3, CRN-4 |
+| DD-2.2 | Separate Price Management Service (write side) from Price Query Service (read side) using a CQRS-inspired split | The write path (recomputation, persistence, event publication) and the read path (low-latency query serving) have different performance and scaling profiles. Separating them allows the read side to be independently scaled and optimised to meet QA-4 without affecting the write side. | QA-1, QA-4, CRN-4 |
+| DD-2.3 | Use Kafka as the publication bus between Price Management Service and its downstream consumers (Price Query Service, Channel Management Adapter) | Parallel, asynchronous consumption by both downstream components keeps end-to-end publication latency within the 100 ms budget (QA-1). Kafka's durable log also supports the reliability requirement (QA-2). The team already has Kafka expertise (CRN-2). | QA-1, QA-2, CRN-2 |
+| DD-2.4 | Introduce a dedicated Channel Management Adapter as a separate component that consumes Kafka events and calls the external Channel Management System via REST | Isolates the external integration concern from the core Price Management Service. If the external system's protocol changes, only the adapter is modified (supports QA-6 and CRN-4). Satisfies CON-5 for the initial REST integration. | CON-5, QA-6, CRN-4 |
+| DD-2.5 | All client-facing communication (SPA and external systems) is routed through the API Gateway; backend services expose only internal REST interfaces | Centralises JWT token validation (QA-5), provides a single point for future protocol extension (QA-6), and decouples the frontend from individual service addresses. | CON-5, QA-5, QA-6 |
+| DD-2.6 | Auth Service delegates credential validation and token issuance to the Cloud Identity Service; User Management Service delegates permission storage to the same service | Satisfies CON-2 (users managed via cloud provider's identity service) without duplicating identity logic inside HPS. | CON-2, QA-5, HPS-1, HPS-6 |
+| DD-2.7 | Each microservice owns its own dedicated data store (Price DB, Hotel DB, Rate DB, Price Cache) | Enforces service autonomy, prevents tight coupling through a shared schema, and allows each store's technology to be chosen for its access pattern (e.g., low-latency key-value store for Price Cache). | CON-6, CRN-4, QA-1, QA-4 |
+| DD-2.8 | Rate Management Service publishes `rate.updated` events consumed by Price Management Service | Keeps rate business-rule changes decoupled from the price computation engine. When a rate definition changes, Price Management Service refreshes its in-memory rule set without a synchronous call to Rate Management Service. | QA-1, CRN-4, HPS-5 |
+| DD-2.9 | Backend services are implemented in Java; the frontend is implemented in Angular | Directly leverages the team's existing technology knowledge, reducing ramp-up time and technical risk within the 6-month delivery window. | CRN-2, CON-4 |
+| DD-2.10 | Price Management Service consumes `hotel.updated` events published by Hotel Management Service | When hotel configuration changes (room types, tax rates), Price Management Service must refresh its local context to ensure subsequent recomputations use current data. Without this consumer, a hotel configuration change would not be reflected in newly computed prices until the service restarted or polled. | HPS-2, HPS-4, QA-1 |
+| DD-2.11 | The simulate endpoint (`POST /prices/{hotelId}/simulate`) is a pure read-compute operation: it accepts the same payload as the commit endpoint, runs the full recomputation logic, and returns a preview response with no side effects (no DB write, no Kafka event) | Satisfies the HPS-2 requirement that users can inspect the effect of a price change before applying it, without polluting the event log or the persistent price store with uncommitted data. | HPS-2, CRN-4 |
+| DD-2.12 | Hotel Management Service exposes sub-resource endpoints for tax rates (`/hotels/{hotelId}/tax-rates`) and room types (`/hotels/{hotelId}/room-types`) in addition to the top-level hotel endpoint | The HPS-4 use case explicitly requires managing tax rates and room types as distinct entities within a hotel. Modelling them as sub-resources makes the ownership hierarchy explicit and allows them to be modified independently without replacing the entire hotel record. | HPS-4 |
+| DD-2.13 | A latency budget is allocated across the price-publication path to substantiate the QA-1 claim: (A) rate recomputation in PMS ≤ 20 ms; (B) Kafka publish and broker round-trip ≤ 10 ms; (C) parallel consumer processing and cache write ≤ 20 ms each — total ≤ 50 ms, providing 50 ms headroom within the 100 ms SLA | Without an explicit budget, the 100 ms claim is an assertion rather than a design decision. Allocating the budget identifies the dominant cost centres and makes the claim falsifiable during performance testing. | QA-1 |
+
+---
+
+### ADD Step 7 — Analysis of Current Design
+
+#### Driver-by-Driver Verdict
+
+| Driver | Verdict | Justification |
+|--------|---------|---------------|
+| **HPS-1** | **Satisfied** | Auth Service is instantiated with full responsibility for the login flow. The `POST /auth/login` and `GET /auth/validate` interfaces are defined. The login sequence (View 5) traces the full flow from credential entry through Cloud Identity Service token issuance to authorized-hotel list delivery. DD-2.6 records the delegation rationale. Per-hotel authorization is enforced by extracting hotel claims from the JWT. |
+| **HPS-2** | **Satisfied** | Price Management Service covers both the commit flow (View 2, with latency budget) and the simulation flow (View 3, with explicit no-side-effect contract documented in Step 5.3 and DD-2.11). Rate recomputation, persistence, and Kafka publication are all assigned. The `hotel.updated` consumer (DD-2.10) ensures the recomputation context stays current. |
+| **HPS-3** | **Satisfied** | Price Query Service is instantiated with a read-optimized cache. View 4 shows the full query sequence for both UI users and external systems. The `GET /prices/{hotelId}?date={date}` interface is defined. The CQRS split (DD-2.2) ensures the query path is independent of the write path. |
+| **HPS-4** | **Satisfied** | Hotel Management Service is instantiated with CRUD responsibility for hotel entities, tax rates, and room types. Sub-resource endpoints `/hotels/{hotelId}/tax-rates` and `/hotels/{hotelId}/room-types` are explicitly defined in the interface table (DD-2.12). The `hotel.updated` Kafka topic propagates configuration changes downstream. |
+| **HPS-5** | **Partially Satisfied** | Rate Management Service is instantiated with CRUD responsibility for rate definitions and publishes `rate.updated` events consumed by Price Management Service (DD-2.8). The interface `GET/POST/PUT/DELETE /rates/{rateId}` is defined. However, the internal mechanism by which business rules are expressed, stored, and evaluated within the service is not elaborated at this level of design — this is an internal design concern deferred to detailed design. |
+| **HPS-6** | **Satisfied** | User Management Service is instantiated with explicit responsibility for permission management via the Cloud Identity Service API. The `GET/POST/PUT /users/{userId}/permissions` interface is defined. DD-2.6 records the delegation rationale. |
+| **QA-1** | **Satisfied** | The event-driven publication mechanism (Kafka, parallel consumers) is chosen and justified (DD-2.3). View 2 annotates the latency budget explicitly: segment A (recomputation) ≤ 20 ms, segment B (Kafka publish) ≤ 10 ms, segment C (consumer processing) ≤ 20 ms, total ≤ 50 ms — providing 50 ms headroom within the 100 ms SLA (DD-2.13). The budget is falsifiable during performance testing. |
+| **CON-5** | **Satisfied** | All external-facing interfaces (SPA→Gateway, Gateway→services, Channel Management Adapter→CMS, Auth→CIS) are defined as HTTPS/REST. The Channel Management Adapter isolates the external REST call (DD-2.4). The API Gateway is positioned as the single protocol-translation point for future non-REST additions (DD-2.5), so the constraint's forward-looking clause ("later may need other protocols") is also addressed. |
+| **CRN-2** | **Satisfied** | DD-2.9 assigns Java to all backend services and Angular to the frontend. Kafka is actively used for three topics (`price.updated`, `hotel.updated`, `rate.updated`) with defined producers and consumers. All three technologies named in CRN-2 are instantiated in the design. |
+
+---
+
+#### Residual Issues for Subsequent Iterations
+
+| # | Issue | Relevant Driver(s) | Target Iteration |
+|---|-------|--------------------|-----------------|
+| R-1 | The internal business-rule representation within Rate Management Service (how rules are expressed, stored, and evaluated) is not elaborated. This is an internal design concern not required at the architectural level but should be addressed in detailed design. | HPS-5 | Detailed design / backlog |
+| R-2 | **Reliability (QA-2):** Kafka's durable log is cited as a benefit (DD-2.3) but consumer offset management, at-least-once delivery guarantees, and idempotency of the Price Query Service cache update and Channel Management Adapter are not yet addressed. | QA-2 | Iteration 3 |
+| R-3 | **Availability (QA-3):** The 99.9% uptime SLA for price queries is not yet addressed. Redundancy, failover, and health-check strategies for Price Query Service and Kafka are deferred. | QA-3 | Iteration 3 |
+| R-4 | **Scalability (QA-4):** The CQRS split (DD-2.2) and per-service data stores (DD-2.7) lay the groundwork, but horizontal scaling strategies, load-balancing configuration, and the specific scaling policy for Price Query Service under 1,000,000 queries/day are not yet defined. | QA-4 | Iteration 3 |
+| R-5 | **Security (QA-5):** JWT token validation at the API Gateway is stated (DD-2.5) but the enforcement mechanism for per-hotel authorization at the service level (how services verify that the requesting user is authorized for the specific hotelId in the request) is not elaborated. | QA-5 | Iteration 3 or 4 |
+| R-6 | **Monitorability (QA-8):** No instrumentation hooks, metrics endpoints, or observability infrastructure are defined. Price-publication performance and reliability metrics (100% collectible on demand) are not yet addressed. | QA-8 | Iteration 4 |
+| R-7 | **Testability (QA-9):** No test-double strategies, contract-testing interfaces, or environment-isolation mechanisms are defined. Integration testing independently of external systems(QA-9) is not yet addressed. | QA-9 | Iteration 4 |
+| R-8 | **Deployability (QA-7):** No environment-configuration strategy (e.g., externalised config, environment variables) is defined to satisfy the no-code-modification migration requirement across non-production environments. | QA-7 | Iteration 4 |
+| R-9 | **Continuous deployment infrastructure (CRN-5):** No CI/CD pipeline, container strategy, or deployment topology is defined. This is correctly deferred but must be addressed before the 6-month delivery deadline (CON-4). | CRN-5, CON-4 | Iteration 4 |
+| R-10 | The latency budget in DD-2.13 is a design-time allocation. Actual validation requires performance testing with realistic Kafka broker configurations, consumer group settings, and cache write latencies. The budget should be treated as a falsifiable hypothesis to be verified during integration testing. | QA-1 | Performance testing phase |
+
+### ADD Step 7 — Mid-iteration self-reflection (post-draft)
+
+_The reflection below was produced by the agent on its first draft, before applying revisions. The Step 7 verdict on the revised design appears within the revised output above._
 
 ---
 
@@ -632,265 +898,506 @@ PushWorker --> CMS : HTTPS/REST IF-16
 
 | Driver | One-line Restatement | Verdict | Justification |
 |--------|----------------------|---------|---------------|
-| **HPS-1** | Login: credentials validated by User Identity Service; post-login access scoped to authorized hotels. | **PARTIALLY SATISFIED** | The API Gateway delegates JWT validation to the User Identity Service (IF-03), and the Management Service's AuthFilter enforces hotel-level authorization. However, the login flow itself (the user submitting credentials from the Angular SPA and receiving a JWT) is not explicitly modeled — it is implied that the User Identity Service issues the token, but no sequence diagram or interface shows the credential-submission step. The post-login scoping mechanism inside the Management Service is named but not detailed. |
-| **HPS-2** | Modify prices: recompute all rates, support simulation, publish to channel management. | **PARTIALLY SATISFIED** | The Price Service, Rate Recomputation Engine, Kafka topic, Price Cache Updater, and Channel Management Adapter are all instantiated and their interactions are shown in the sequence diagram. However, the **price simulation** sub-feature (simulate before applying) is not addressed anywhere in the draft — no component, interface, or flow covers it. This is a gap. |
-| **HPS-3** | Query prices via UI or external API. | **SATISFIED** | The Query API reads from the Price Read Store and is reachable via the API Gateway on both the UI path (Angular SPA → GW → Query API) and the external client path (IF-02 → GW → IF-05 → Query API → IF-11). A dedicated sequence diagram (View 3) illustrates the flow. |
-| **HPS-4** | Manage hotels: hotel info, tax rates, room types. | **PARTIALLY SATISFIED** | The Management Service contains a Hotel Controller and owns the Management DB, which is stated to store hotel data including tax rates and room types. However, no sequence diagram or detailed interface shows the hotel-management flow, and the specific data model responsibilities (tax rates, room types) are only mentioned in the responsibility table without further elaboration. |
-| **HPS-5** | Manage rates: rate definitions and business rules. | **PARTIALLY SATISFIED** | The Rate Controller in the Management Service and the Management DB cover rate management. IF-14 shows the Price Service fetching rate definitions from the Management Service, confirming the data is owned there. However, as with HPS-4, no sequence diagram illustrates the manage-rates flow, and the structure of rate business rules is unspecified. |
-| **HPS-6** | Manage users: modify user permissions. | **PARTIALLY SATISFIED** | The User Controller in the Management Service is instantiated and the Management DB stores user-permission mappings. However, the interaction with the external User Identity Service (CON-2) for user management is not addressed — it is unclear whether HPS-6 writes back to the cloud identity service or only manages local permission mappings. No sequence diagram covers this flow. |
-| **QA-1** | Price publication available for query within 100 ms of base price change. | **PARTIALLY SATISFIED** | The Kafka-based asynchronous path (Price Service → Kafka `price-updates` → Price Cache Updater → Price Read Store) is the right architectural mechanism and is explicitly annotated as the 100 ms target in the sequence diagram. However, the draft does not quantify or justify *why* this path will meet 100 ms — no latency budget breakdown is provided (e.g., Kafka publish latency + consumer poll interval + cache write latency). The design is directionally correct but the 100 ms claim is asserted, not demonstrated. |
-| **CON-5** | Initial integration via REST; must be extensible to other protocols later. | **SATISFIED** | All external interfaces (IF-01, IF-02, IF-03, IF-13) use HTTPS/REST. The Query API is exposed as a thin REST layer behind the API Gateway, and Step 4 explicitly notes that the protocol adapter is a thin layer anticipating future protocol additions (QA-6). The Channel Management Adapter uses REST (IF-13) as required. |
-| **CRN-2** | Leverage Java, Angular, Kafka. | **SATISFIED** | Angular SPA is explicitly named as the frontend technology. Kafka is instantiated as the message broker with named producer/consumer interfaces (IF-08, IF-09, IF-12). Java is implied for all backend services (Management Service, Price Service, Query API, consumers) consistent with the team's knowledge base. The design does not introduce any technology outside this stack. |
+| **HPS-1** | Login via credential validation through the Cloud Identity Service | **SATISFIED** | Auth Service is instantiated (Step 5.1) with explicit responsibility for the login flow, JWT validation, and per-hotel authorization enforcement. The interface `API Gateway → Auth Service` (`POST /auth/login`, `GET /auth/validate`) and `Auth Service ↔ Cloud Identity Service` are both defined. DD-2.6 records the delegation decision. |
+| **HPS-2** | Modify prices: recompute rates, simulate, publish to channel management | **PARTIALLY SATISFIED** | Price Management Service is instantiated with responsibilities for rate recomputation, simulation, persistence, and event publication. The happy-path sequence diagram (View 2) covers the normal flow. However, the **price simulation sub-flow** (user simulates before applying) is mentioned in the responsibility table but no sequence diagram or interface detail is provided for it — only a `POST /prices/{hotelId}/simulate` endpoint is listed without elaboration of what it returns or how it differs from a committed change. |
+| **HPS-3** | Query prices via UI or query API | **SATISFIED** | Price Query Service is instantiated with a read-optimized cache. View 3 shows the full query sequence. The external-system query path is shown (`ExtSys → GW : REST`). The `GET /prices/{hotelId}?date=…` interface is defined. DD-2.2 justifies the CQRS split. |
+| **HPS-4** | Manage hotels: hotel info, tax rates, room types | **PARTIALLY SATISFIED** | Hotel Management Service is instantiated with CRUD responsibility and a `hotel.updated` Kafka topic. The API Gateway route group `GET/POST/PUT/DELETE /hotels/{hotelId}` is defined. However, **sub-resources for tax rates and room types** (which are explicitly called out in the use case) are not reflected in the interface definitions — the single `/hotels/{hotelId}` route does not distinguish endpoints for tax rates or room types. No sequence diagram covers this use case. |
+| **HPS-5** | Manage rates: rate definitions and business rules | **PARTIALLY SATISFIED** | Rate Management Service is instantiated with CRUD responsibility and publishes `rate.updated` events consumed by Price Management Service (DD-2.8). The interface `GET/POST/PUT/DELETE /rates/{rateId}` is defined. However, the **business-rule definition mechanism** (how rules are expressed, stored, and applied) is not elaborated. No sequence diagram covers this use case. The connection between a rate change and a triggered price recomputation is described at the event level but not traced through to an end-to-end flow. |
+| **HPS-6** | Manage users: modify user permissions | **SATISFIED** | User Management Service is instantiated with explicit responsibility for permission management via the Cloud Identity Service API. The interface `GET/POST/PUT /users/{userId}/permissions` is defined, and `User Management Service → Cloud Identity Service` is listed. DD-2.6 records the delegation rationale. |
+| **QA-1** | Price publication available for query within 100 ms after base price change | **PARTIALLY SATISFIED** | The architectural mechanism (Kafka event bus, parallel consumers, read-optimized Price Cache) is correctly chosen and justified (DD-2.3, DD-2.2). View 2 illustrates the parallel consumption pattern. However, **no latency budget is allocated** across the steps (PMS recomputation → Kafka publish → consumer processing → cache write), so it is not demonstrated that the 100 ms budget is actually achievable with this design. The claim rests on the assertion that parallel async consumption is fast enough, without quantitative backing or identification of the dominant latency contributors. |
+| **CON-5** | Initial integration via REST; later may need other protocols | **SATISFIED** | All external-facing and internal service interfaces are defined as REST (DD-2.5). The Channel Management Adapter isolates the external REST call (DD-2.4). The API Gateway is positioned as the single protocol-translation point for future protocol additions (DD-2.5, QA-6 rationale). The design does not hard-wire REST into core services, making future extension feasible. |
+| **CRN-2** | Leverage Java, Angular, and Kafka | **SATISFIED** | DD-2.9 explicitly assigns Java to backend services and Angular to the frontend. Kafka is chosen as the publication bus (DD-2.3) and is used for three topics (`price.updated`, `hotel.updated`, `rate.updated`). All three technologies named in CRN-2 are actively used in the design. |
 
 ---
 
 #### Residual Issues
 
-| # | Issue | Severity | Suggested Resolution |
-|---|-------|----------|----------------------|
-| R-1 | **Login flow not modeled (HPS-1)** | Medium | Add a sequence diagram showing the Angular SPA redirecting to / calling the User Identity Service for credential submission and JWT issuance, then the API Gateway validating the returned JWT on subsequent requests. | 
-| R-2 | **Price simulation not addressed (HPS-2)** | High | Define a `SimulatePrice` operation in the Price Service (e.g., a stateless computation endpoint that runs the Rate Recomputation Engine without persisting or publishing). Add a sequence diagram. |
-| R-3 | **No sequence diagrams for HPS-4, HPS-5, HPS-6** | Low–Medium | Add at least one sequence diagram covering the management flows to confirm the Management Service and Management DB interactions are correct. These are lower-risk flows but the absence creates ambiguity for developers. |
-| R-4 | **HPS-6 / User Identity Service write-back unresolved** | Medium | Clarify whether "manage users" (HPS-6) involves writing to the cloud identity provider (CON-2) or only to a local permissions table in the Management DB. If the former, an outbound interface from the Management Service to the User Identity Service must be defined. |
-| R-5 | **QA-1 latency budget not justified** | High | Provide a rough latency breakdown: Kafka producer acknowledgment (~5–10 ms with `acks=1`), consumer poll interval (configurable, target ≤ 10 ms), cache write (~1 ms). Show that the sum is well within 100 ms under normal load. This is needed to give confidence the architecture actually meets QA-1, not just aims at it. |
-| R-6 | **Design Decisions table was cut off** | Low | The DD table in Step 6 was truncated at DD-2.1. All design decisions (DD-2.1 through at least DD-2.6) should be fully recorded with rationale and driver traces. |
-| R-7 | **Price Read Store technology unspecified** | Low | The draft says "e.g., in-memory cache or read replica" but does not commit to a choice. Given QA-1 (100 ms) and QA-4 (scalability to 1 M queries/day), a concrete technology choice (e.g., Redis) should be made and justified, or explicitly deferred to a later iteration with a stated reason. |
-| R-8 | **Price Publication Consumer co-location ambiguous** | Low | It is unclear whether the Price Publication Consumer and the Query API are co-deployed with the Price Service or are separate deployables. This affects QA-3 (availability) and QA-4 (scalability) and should be clarified in Iteration 3. |
+| # | Issue | Relevant Driver(s) | Suggested Iteration |
+|---|-------|--------------------|---------------------|
+| R-1 | The **price simulation flow** (HPS-2) is not elaborated. The `simulate` endpoint is listed but its contract (what it computes, what it returns, whether it persists anything) is undefined. | HPS-2 | Revise Iteration 2 draft or address in Iteration 3 |
+| R-2 | **Sub-resource endpoints for hotel tax rates and room types** (HPS-4) are absent from the interface table. The single `/hotels/{hotelId}` route is insufficient to cover the full use case. | HPS-4 | Revise Iteration 2 draft |
+| R-3 | The **business-rule definition mechanism** for rates (HPS-5) is not elaborated — how rules are expressed, stored, and evaluated is unspecified. | HPS-5 | Iteration 3 or a dedicated design spike |
+| R-4 | **No latency budget breakdown** is provided for QA-1. The 100 ms claim is asserted but not substantiated by allocating time across: rate recomputation, Kafka round-trip, consumer processing, and cache write. | QA-1 | Revise Iteration 2 draft |
+| R-5 | **Reliability (QA-2)** is mentioned in DD-2.3 as a benefit of Kafka's durable log but is not a driver in scope for this iteration. It will need a dedicated treatment (consumer offset management, at-least-once delivery guarantees, idempotency) in Iteration 3. | QA-2 | Iteration 3 |
+| R-6 | **Availability (QA-3)** and **Scalability (QA-4)** are not addressed in this iteration (correctly deferred), but the CQRS split (DD-2.2) and per-service data stores (DD-2.7) lay groundwork for them. They must be explicitly addressed in Iteration 3. | QA-3, QA-4 | Iteration 3 |
+| R-7 | **Security enforcement detail** (QA-5) — specifically how the API Gateway validates JWT tokens and how per-hotel authorization is enforced at the service level — is not elaborated. Auth Service responsibilities are stated but the enforcement mechanism is not shown. | QA-5 | Iteration 3 or 4 |
+| R-8 | **Monitorability (QA-8) and Testability (QA-9)** are not addressed. No instrumentation hooks, health-check endpoints, or test-double strategies are defined. | QA-8, QA-9 | Iteration 4 |
+| R-9 | The `hotel.updated` Kafka topic is produced by Hotel Management Service but **no consumer is defined** for it in the current design. If Price Management Service needs to react to hotel configuration changes (e.g., new room types affecting price computation), this consumer is missing. | HPS-4, HPS-2 | Revise Iteration 2 draft |
 
 ---
 
 #### Concrete Revisions to the Draft
 
-1. **Add a Login sequence diagram** (resolves R-1) showing SPA → User Identity Service (credential submission) → JWT returned → SPA → API Gateway (JWT in header) → API Gateway validates with User Identity Service → request forwarded.
-
-2. **Add a `SimulatePrice` operation to the Price Service** (resolves R-2): a dedicated endpoint that invokes the Rate Recomputation Engine in a read-only/dry-run mode, returns the projected prices to the caller, and does **not** persist to Price DB or publish to Kafka. Add this to the component diagram and a short sequence diagram.
-
-3. **Clarify HPS-6 / User Identity Service boundary** (resolves R-4): add a note or decision record stating whether the Management Service calls the User Identity Service API to create/modify users, or whether it only manages a local `user_permissions` table that maps identity-service user IDs to hotel-access rights.
-
-4. **Add a latency budget note to QA-1** (resolves R-5): insert a design-decision record (DD-2.x) with a rough breakdown showing Kafka + consumer + cache write latency sum is comfortably under 100 ms, citing configurable consumer poll interval and `acks=1` producer setting.
-
-5. **Complete the Design Decisions table** (resolves R-6): record all decisions (decomposition strategy, Kafka for publication, read/write separation, JWT delegation, REST-first with adapter pattern) with full rationale and driver traces.
-
-6. **Commit to a Price Read Store technology or explicitly defer** (resolves R-7): add a decision record either selecting Redis (justified by sub-millisecond read latency supporting QA-1 and QA-4) or deferring the choice to Iteration 3 with an explicit note that the interface (IF-10, IF-11) is technology-agnostic.
+| Revision | Target Section | Action |
+|----------|---------------|--------|
+| **Rev-1** | Step 5.2 Interface Definitions | Add sub-resource REST endpoints for HPS-4: `GET/POST/PUT/DELETE /hotels/{hotelId}/tax-rates` and `GET/POST/PUT/DELETE /hotels/{hotelId}/room-types`. |
+| **Rev-2** | Step 5.1 + Step 5.2 | Elaborate the `POST /prices/{hotelId}/simulate` interface: specify that it accepts the same payload as the commit endpoint, returns a preview of recomputed rate prices, and does **not** persist or publish any event. |
+| **Rev-3** | Step 6 — View 2 or new View 4 | Add a latency budget annotation to the sequence diagram (or a separate note) allocating the 100 ms across: (a) recomputation in PMS ≤ 20 ms, (b) Kafka publish + broker latency ≤ 10 ms, (c) consumer processing + cache write ≤ 20 ms, leaving headroom. This makes the QA-1 claim defensible. |
+| **Rev-4** | Step 5.1 Responsibilities | Add a consumer entry for `hotel.updated` in Price Management Service, so that room-type or tax-rate changes that affect price computation are handled. Update View 1 accordingly. |
+| **Rev-5** | Step 6 Design Decisions | Add a decision (DD-2.10) noting that the `hotel.updated` topic is consumed by Price Management Service to keep its hotel-configuration context current, closing the gap identified in R-9. |
 
 ---
 
 ## Iteration 3 — Addressing Reliability and Availability Quality Attributes
 
-_revise turn 9 @ 2026-06-08T17:50:00.166133Z_  
-_reflect turn 8 @ 2026-06-08T17:48:45.095404Z_
+_revise turn 9 @ 2026-06-09T04:37:19.891915Z_  
+_reflect turn 8 @ 2026-06-09T04:34:30.574282Z_
 
 ### ADD Steps 2..6 (revised design)
 
 ### ADD Step 2 — Iteration Goal & Selected Drivers
 
-**Iteration Goal:** Refine the price-publication and price-query paths to satisfy reliability, availability, scalability, and monitorability requirements. Specifically, ensure that price changes are durably published with no loss (QA-2), that the query path meets a 99.9% uptime SLA (QA-3), that the query path can scale from 100 k to 1 M requests/day with ≤ 20% latency degradation (QA-4), and that metrics for price-publication performance and reliability are collectable on demand at runtime (QA-8).
+**Iteration Goal:** Harden the price-publication and price-query paths so that price changes are reliably delivered to all consumers (channel management system and query API), the query service meets a 99.9% uptime SLA, the system can scale from 100 k to 1 M queries/day with ≤ 20% latency degradation, and runtime metrics for price publication are fully collectable on demand.
 
-**Selected Drivers:**
+**Drivers in scope:**
 
-| Driver | Statement |
-|--------|-----------|
-| QA-2 | 100% of price changes must be successfully published and received by the Channel Management System. |
+| Driver | Statement (from prior knowledge) |
+|--------|----------------------------------|
+| QA-2 | 100% of price changes must be successfully published and received by the channel management system. |
 | QA-3 | Price-query uptime ≥ 99.9% outside maintenance windows. |
-| QA-4 | Support 100 k–1 M price queries/day via API with ≤ 20% average latency degradation. |
+| QA-4 | Support 100 k queries/day initially; scale to 1 M queries/day with ≤ 20% average latency degradation. |
 | QA-8 | 100% of price-publication performance and reliability metrics must be collectable on demand at runtime. |
 
-Supporting constraints and concerns that shape decisions in this iteration:
+---
 
-| ID | Role in this iteration |
-|----|------------------------|
-| CON-2 | Cloud-hosted resources; cloud-managed services are available for the read store, cache, and gateway. |
-| CON-6 | Prefer cloud-native approach; favours managed services, horizontal auto-scaling, and Prometheus-compatible observability. |
-| CRN-2 | Leverage Kafka and Java technologies; Micrometer is the natural instrumentation library for Java/Spring services. |
-| CRN-4 | Avoid technical debt; chosen patterns must be well-understood and maintainable. |
+### ADD Step 3 — Element(s) to Refine
+
+From Iterations 1 and 2, the following elements lie on the price-publication and price-query paths and are selected for refinement:
+
+1. **Pricing Service** — computes and publishes prices; the origin of the publication path (HPS-2).
+2. **Kafka Message Broker** — the asynchronous backbone that carries price-change events from the Pricing Service to downstream consumers.
+3. **Channel Management Adapter** — consumes price events from Kafka and forwards them to the external channel management system.
+4. **Query API** — serves price queries to users and external systems (HPS-3); the target of the query path.
+5. **Price Read Store** — the data store that backs the Query API.
+
+These five elements collectively own the two critical paths:
+
+* **Publication path:** Pricing Service → Kafka → Channel Management Adapter → Channel Management System
+* **Query path:** External caller → Query API → Price Read Store
 
 ---
 
-### ADD Step 3 — Elements to Refine
+### ADD Step 4 — Candidate Design Concepts and Chosen Ones with Rationale
 
-From Iterations 1 and 2, the following elements lie on the **price-publication path** and the **price-query path** and are selected for refinement:
+#### 4.1 Reliable Publication Path (QA-2)
 
-**Price-publication path:**
-1. **Pricing Service** — computes and emits price-change events after a base-price modification (HPS-2).
-2. **Kafka Broker** — the event bus carrying price-change events to downstream consumers.
-3. **Channel Management Adapter** — consumes price events and forwards them to the external Channel Management System.
+##### Candidates
 
-**Price-query path:**
-4. **Query API** — the REST endpoint that external systems and the UI use to query prices (HPS-3).
-5. **Price Read Store** — the read-optimised data store backing the Query API.
+| Concept | Description | Trade-offs |
+|---------|-------------|------------|
+| **A — At-least-once delivery with idempotent consumer** | Kafka producer configured with `acks=all` and retries; consumer applies idempotency checks before forwarding to channel management system. | Guarantees no message loss; duplicate handling adds modest complexity. |
+| **B — At-most-once delivery** | Fire-and-forget Kafka producer; no retry. | Simple, but violates QA-2 (messages can be lost). |
+| **C — Exactly-once semantics (Kafka transactions)** | Kafka transactional producer + consumer; end-to-end exactly-once. | Strongest guarantee but higher latency and operational complexity; overkill if the channel management system is idempotent. |
 
-**Cross-cutting:**
-6. **API Gateway** — routes and load-balances all inbound traffic including query requests; its availability directly affects QA-3.
+**Chosen: Concept A — At-least-once delivery with idempotent consumer.**
+*Rationale (QA-2, CRN-2):* Concept B is ruled out because it cannot satisfy QA-2. Concept C provides stronger guarantees than required and introduces significant operational overhead that conflicts with CRN-4 (avoid technical debt) and the 6-month delivery window (CON-4). Concept A achieves the QA-2 requirement with manageable complexity and aligns with the team's Kafka knowledge (CRN-2).
 
-Two new elements are introduced in this iteration:
-- **Price Projection Consumer** — bridges the publication path and the query path.
-- **Metrics Collector** — provides the observability infrastructure required by QA-8.
+**Supporting decisions:**
+- Kafka topic for price events configured with **replication factor ≥ 3** and **`min.insync.replicas = 2`** to survive broker failures.
+- Pricing Service uses a **transactional outbox pattern**: a price-change record is written atomically to the Pricing DB and to an outbox table in the same transaction; a dedicated **Outbox Relay** reads the outbox and publishes to Kafka, guaranteeing no event is silently dropped even if the service crashes after DB commit.
+- The Outbox Relay is deployed with **redundant instances and leader election** (or DB-level row locking) so that it is not itself a single point of failure on the publication path.
+- Channel Management Adapter tracks the last processed Kafka offset and applies an idempotency key (hotel ID + date + version) before calling the channel management REST API.
+- A **dead-letter topic** holds events that exhaust all retries; an alert fires immediately when any message lands there, and a documented reprocessing procedure ensures no event is permanently lost.
 
----
+#### 4.2 High Availability of the Query Path (QA-3)
 
-### ADD Step 4 — Design Concepts, Choices, and Rationale
+##### Candidates
 
-#### 4.1 Price-Publication Atomicity and Durability (QA-2)
+| Concept | Description | Trade-offs |
+|---------|-------------|------------|
+| **A — Multiple stateless Query API replicas behind a load balancer** | Deploy ≥ 2 Query API instances; cloud load balancer routes traffic and performs health checks. | Simple, cloud-native (CON-6); eliminates single point of failure on the API tier. |
+| **B — Active-passive failover** | One primary Query API; a standby promoted on failure. | Slower recovery; does not support horizontal scaling needed for QA-4. |
+| **C — Single instance with high-spec VM** | Scale up rather than out. | Single point of failure; cannot meet 99.9% SLA (QA-3). |
 
-**Concern:** A price change must never be silently lost between the Pricing Service, Kafka, and the Channel Management System.
+**Chosen: Concept A — Multiple stateless Query API replicas behind a cloud load balancer.**
+*Rationale (QA-3, QA-4, CON-6):* Concept C is ruled out (single point of failure). Concept B cannot satisfy QA-4 (no horizontal scale). Concept A is cloud-native (CON-6), eliminates the API-tier SPOF, and naturally supports the horizontal scaling required by QA-4.
 
-| Candidate | Description | Trade-off |
-|-----------|-------------|-----------|
-| **A — Kafka Transactions (EOS) on the Pricing Service producer** | The Pricing Service uses a transactional Kafka producer (`transactional.id` configured). The DB write and the Kafka publish are wrapped in a single Kafka transaction, giving exactly-once semantics on the publish side. | Slightly higher publish latency (~5–10 ms overhead); well-supported in Java/Spring Kafka (CRN-2). |
-| B — DB outbox table + relay process | Pricing Service writes to an outbox table atomically with the price update; a separate relay process polls the table and publishes to Kafka. | Adds a polling process and DB coupling; slower; more moving parts. |
-| C — Fire-and-forget Kafka publish | No transaction; producer retries on network error. | Risk of duplicate or lost events; does not satisfy QA-2. |
+**Supporting decisions:**
+- Query API is **stateless**; all state lives in the Price Read Store and Redis Cache.
+- Cloud-managed **auto-scaling group** adjusts replica count based on request rate, directly addressing QA-4.
+- **Health-check endpoint** on each replica; load balancer removes unhealthy instances within seconds.
+- **Price Read Store** is deployed as a **managed, multi-AZ database** with automatic failover, eliminating it as a SPOF on the query path. Cloud-provider-managed failover typically completes in < 60 s, compatible with the 99.9% SLA (~43 minutes allowable downtime/month).
+- **Redis Cache** is deployed in **cluster/replica mode** with automatic failover. The Query API treats Redis as a best-effort accelerator: on Redis connection failure it falls back to reading directly from the Price Read Store, preventing a Redis outage from causing a full query-path outage.
 
-**Chosen: Candidate A — Kafka Transactions (EOS).**
-Rationale: Kafka Transactions provide atomic DB-write + Kafka-publish semantics without introducing a separate polling process (CRN-4). Spring Kafka's `KafkaTransactionManager` integrates with Spring's `@Transactional` annotation, which is idiomatic for the Java/Spring stack (CRN-2). Candidate B adds operational complexity; Candidate C does not satisfy QA-2.
+#### 4.3 Scalable Query Path (QA-4)
 
----
+##### Candidates
 
-#### 4.2 Consumer-Side Reliability and DLQ Recovery (QA-2)
+| Concept | Description | Trade-offs |
+|---------|-------------|------------|
+| **A — Read-through cache (Redis) in front of Price Read Store** | Query API checks Redis first; on miss, reads from the store and populates cache. | Dramatically reduces DB load; cache invalidation must be managed carefully. |
+| **B — Read replicas of the Price Read Store** | Add read replicas; Query API load-balances reads across them. | Increases read throughput but does not reduce per-query latency as aggressively as a cache. |
+| **C — Cache + read replicas** | Combine A and B. | Maximum scalability; higher operational complexity. |
 
-**Concern:** Even with durable publication, delivery to the Channel Management System may fail transiently or permanently.
+**Chosen: Concept A — Redis read-through cache, with read replicas as a future option.**
+*Rationale (QA-4, CON-6, CRN-4):* A cache is the most effective lever for reducing latency at high query volumes. Concept C is deferred to avoid premature complexity (CRN-4). Redis is a managed cloud service (CON-6). Cache entries are invalidated by the Price Read Store Updater immediately upon processing a price-change event.
 
-**Chosen pattern:** Exponential back-off retry within the Channel Management Adapter (up to a configurable maximum retry count); on exhaustion, route the message to a dead-letter topic (`price.changes.dlq`). A dedicated DLQ monitor alerts operators when DLQ depth > 0, and a manual or automated replay tool re-publishes DLQ messages to `price.changes` after the root cause is resolved.
+**Back-of-envelope capacity check:** 1 M queries/day ≈ 11.6 queries/second average; assuming a 10× peak factor gives ~116 queries/second peak. With a high cache-hit ratio (prices change infrequently relative to query volume), the Price Read Store sees only cache-miss traffic — well within the capacity of a single managed DB instance, with headroom for the auto-scaling group to absorb burst load on the API tier. This validates that the chosen design is sufficient for QA-4 without requiring read replicas in the initial version.
 
-Rationale: This closes the "last mile" reliability gap to CMS. The DLQ prevents a single bad message from blocking the consumer, while the alert and replay procedure ensure that 100% delivery to CMS is achievable (QA-2). The pattern is standard in Kafka-based systems and does not introduce new technology (CRN-4).
+**Trade-off:** Cache invalidation introduces a brief window of stale data between price publication and cache eviction. This is acceptable because the cache TTL is set short (≤ 5 s) and invalidation events are pushed immediately on price update. The staleness window is bounded and operationally acceptable.
 
----
+#### 4.4 Monitorability of Price Publication (QA-8)
 
-#### 4.3 Query-Path Availability — Eliminating Single Points of Failure (QA-3)
+##### Candidates
 
-**Concern:** Every element on the query path must be highly available; no single instance failure should breach the 99.9% SLA.
+| Concept | Description | Trade-offs |
+|---------|-------------|------------|
+| **A — Structured metrics emitted to a cloud-native monitoring service** | Each component on the publication path emits counters/gauges (events produced, events consumed, delivery latency, failures) to a managed metrics service. | Aligns with CON-6; low operational overhead; supports on-demand collection. |
+| **B — Custom log aggregation pipeline** | Parse logs to derive metrics. | Fragile; high latency for metric availability; does not satisfy "on demand" in QA-8. |
+| **C — Distributed tracing only** | Use trace spans to infer metrics. | Useful complement but not a replacement for counters/gauges. |
 
-| Element | HA mechanism chosen |
-|---------|---------------------|
-| API Gateway | Deployed as a **managed, multi-instance cloud gateway service** (CON-2, CON-6); the cloud provider guarantees its own SLA for the managed service, which is typically ≥ 99.95%. |
-| Query API | Multiple **stateless replicas** behind the API Gateway load balancer; health-check-based removal of unhealthy pods; rolling-update deployment (zero downtime). |
-| Distributed Cache | **Managed Redis Cluster** with automatic failover (CON-2, CON-6); cluster mode distributes data across shards, each with a replica; a shard failure triggers automatic promotion of the replica. |
-| Price Read Store | **Managed cloud database** with synchronous replication and automatic failover to a standby (CON-2, CON-6); read replicas absorb read traffic. |
-
-Rationale: Each element on the query path is either stateless (Query API) or backed by a managed cloud service with its own HA guarantees (CON-2, CON-6). This eliminates single points of failure at every layer without requiring the team to operate their own clustering infrastructure (CRN-4).
-
----
-
-#### 4.4 Query-Path Scalability — Cache and Auto-Scaling (QA-4)
-
-**Concern:** Query throughput must scale 10× with ≤ 20% average latency degradation.
-
-| Candidate | Description | Trade-off |
-|-----------|-------------|-----------|
-| **A — Distributed cache (Redis) + horizontal auto-scaling of Query API** | Redis absorbs repetitive reads; Query API scales out on request-rate or latency trigger. | Cache invalidation complexity; adds one network hop on miss; effective for hot data. |
-| B — Horizontal scaling of Query API only | All queries hit the read store; store becomes bottleneck at high volume. | Does not meet ≤ 20% degradation at 10× load. |
-| C — Read replicas of the read store only | Distributes DB read load. | Reduces DB bottleneck but per-query DB latency remains; less effective than cache for hot data. |
-
-**Chosen: Candidate A.**
-Rationale: Price data for a given hotel/date/rate is read far more frequently than it is written; a cache with explicit invalidation on price-change events achieves a high hit rate for hot data. Horizontal auto-scaling of stateless Query API pods (CON-6) handles burst traffic. Together these satisfy the ≤ 20% degradation constraint across the 10× load range (QA-4).
-
-**Cache policy details:**
-- **TTL:** 1 hour (safety-net expiry); explicit invalidation by the Price Projection Consumer on every `PriceChanged` event ensures freshness well within the 100 ms publication window (QA-1, not in scope here but respected).
-- **Eviction policy:** LRU (least-recently-used), appropriate for a working set of hotel/date/rate combinations.
-
-**Auto-scaling policy:**
-- **Scale-out trigger:** average request latency per Query API replica exceeds 80 ms, OR request rate exceeds 500 req/s per replica.
-- **Scale-in trigger:** both metrics fall below 50% of the scale-out threshold for 5 consecutive minutes.
-- **Cool-down period:** 2 minutes after a scale-out event before the next scale-out is permitted.
-
----
-
-#### 4.5 Monitorability of the Publication Path (QA-8)
-
-**Concern:** 100% of price-publication performance and reliability metrics must be collectable on demand.
-
-**Chosen pattern:** Micrometer instrumentation on all publication-path services (Pricing Service, Channel Management Adapter, Price Projection Consumer), scraped by a **managed cloud-native Prometheus-compatible monitoring service** (CON-6) at a scrape interval of ≤ 15 seconds. This interval is sufficient for operational "on demand" collection of runtime metrics.
-
-**Complete metric catalogue for the publication path:**
-
-| Metric | Source | Type | Purpose |
-|--------|--------|------|---------|
-| `hps.price.publish.latency` | Pricing Service | Histogram | Time from price computation to Kafka producer acknowledgement |
-| `hps.price.publish.success.count` | Pricing Service | Counter | Number of successfully published `PriceChanged` events |
-| `hps.price.publish.failure.count` | Pricing Service | Counter | Number of failed publish attempts (before retry) |
-| `hps.cms.delivery.success.count` | CMS Adapter | Counter | Number of events successfully delivered to CMS |
-| `hps.cms.delivery.failure.count` | CMS Adapter | Counter | Number of events that failed delivery after all retries |
-| `hps.cms.delivery.latency` | CMS Adapter | Histogram | Time from event consumption to CMS acknowledgement |
-| `hps.kafka.consumer.lag` (cms-adapter) | Kafka Broker | Gauge | Consumer-group lag for the CMS adapter group |
-| `hps.kafka.consumer.lag` (price-projection) | Kafka Broker | Gauge | Consumer-group lag for the price-projection group |
-| `hps.dlq.depth` | Kafka Broker | Gauge | Number of messages in `price.changes.dlq` |
-| `hps.projection.latency` | Price Projection Consumer | Histogram | Time from event consumption to read-store + cache update |
-| `hps.projection.success.count` | Price Projection Consumer | Counter | Number of successfully projected price updates |
-| `hps.projection.failure.count` | Price Projection Consumer | Counter | Number of failed projection attempts |
-
-Rationale: The catalogue covers every stage of the publication pipeline end-to-end, including the DLQ depth and the Price Projection Consumer, which were gaps in the draft. The managed monitoring service (CON-2, CON-6) is itself highly available, so metric collection is not dependent on a single-instance collector (residual issue R-11 resolved).
+**Chosen: Concept A — Structured metrics + distributed tracing as a complement.**
+*Rationale (QA-8, CON-6, CRN-5):* Concept B is fragile and slow. Concept C alone is insufficient. Concept A provides the on-demand metric collection required by QA-8 and integrates naturally with the cloud-native deployment (CON-6). Distributed tracing (Concept C) is added as a complement to correlate individual price-change events end-to-end. An alert on the dead-letter topic (DD-3.8) feeds into the same monitoring service, making publication failures immediately visible (QA-8).
 
 ---
 
 ### ADD Step 5 — Instantiated Elements, Responsibilities, and Interfaces
 
-#### 5.1 Pricing Service (refined)
+#### New / Refined Elements
 
-| Aspect | Detail |
-|--------|--------|
-| **Responsibility** | Compute prices for all rates and room types when a base price changes (HPS-2); atomically persist the computed prices to the Pricing Write Store and publish a `PriceChanged` event to Kafka using a transactional producer (EOS); expose Micrometer metrics `hps.price.publish.latency`, `hps.price.publish.success.count`, `hps.price.publish.failure.count`. |
-| **Kafka producer config** | `transactional.id` set per instance; `enable.idempotence=true`; `acks=all`; Spring `KafkaTransactionManager` wraps the DB write and Kafka publish in a single `@Transactional` boundary. |
-| **Interfaces (outbound)** | Kafka topic `price.changes` (transactional producer); Pricing Write Store (transactional DB write); `/actuator/metrics` HTTP endpoint (Micrometer scrape target). |
+| Element | Responsibility | Interface |
+|---------|---------------|-----------|
+| **Pricing Service** (refined) | Writes price-change records atomically to both the price table and the outbox table in the Pricing DB within a single DB transaction. Guarantees that no price change can be committed without a corresponding outbox record. | Inbound: REST/internal call from UI Backend. Outbound: JDBC transaction to Pricing DB (price table + outbox table). |
+| **Outbox Relay** (new) | Polls the outbox table in the Pricing DB; publishes price-change events to the Kafka `price-events` topic with `acks=all`; marks records as published. Deployed as **≥ 2 instances** with DB-level row locking (or leader election) to prevent duplicate publishing while ensuring no single instance failure halts publication. | Reads: JDBC/SQL poll of Pricing DB outbox table (row-level lock on claimed rows). Writes: Kafka Producer API (`price-events` topic, `acks=all`, retries enabled). Outbound: metrics emission to Monitoring & Observability Service. |
+| **Kafka `price-events` topic** (refined) | Durable, replicated log of all price-change events. Replication factor = 3, `min.insync.replicas = 2`. Retains events long enough for consumers to recover from transient failures. | Kafka Producer API (from Outbox Relay). Kafka Consumer API (to Price Read Store Updater and Channel Management Adapter). |
+| **Price Read Store Updater** (new) | Kafka consumer that reads `price-events`, applies an idempotency check (`hotelId + date + version`), writes the latest computed prices into the Price Read Store, and invalidates the corresponding Redis cache entries (`DEL`/`SET`). | Kafka Consumer API (at-least-once). Writes: Price Read Store (DB write API). Writes: Redis `DEL`/`SET` commands via Redis client. Outbound: metrics emission to Monitoring & Observability Service. |
+| **Redis Cache** (new, refined) | In-memory cache of price query results keyed by `(hotelId, date, rateId)`. Deployed in **cluster/replica mode** with automatic failover (managed cloud service, CON-6). Reduces load on Price Read Store; supports QA-4 scale target. | Read: `GET (hotelId:date:rateId)` — called by Query API. Write/Invalidate: `SET` / `DEL` — called by Price Read Store Updater. |
+| **Query API** (refined) | Stateless REST service; checks Redis first, falls back to Price Read Store on cache miss; implements **cache-bypass fallback** — if Redis is unreachable, reads directly from the Price Read Store and logs a degraded-mode metric. Horizontally scalable behind load balancer. | Inbound: REST `GET /prices/{hotelId}/{date}` (and variants). Outbound: Redis `GET`; Price Read Store read query. Outbound: metrics emission to Monitoring & Observability Service. |
+| **Load Balancer** (new) | Cloud-managed; distributes HTTPS requests across Query API replicas; performs health checks; removes unhealthy instances automatically. | HTTP/HTTPS to Query API replicas. DNS / virtual IP to external callers. |
+| **Auto-Scaling Group** (new) | Monitors Query API CPU/request-rate metrics; adds or removes Query API replicas within configured min/max bounds in response to load changes. | Cloud provider auto-scaling API; integrates with Load Balancer target group. |
+| **Price Read Store** (refined) | Persistent store of current computed prices for all hotels, dates, and rates. Deployed as a **managed, multi-AZ database** with synchronous standby in a second availability zone and automatic failover (cloud provider managed, CON-6). Failover time typically < 60 s. | Read: DB read query from Query API (on cache miss or Redis unavailability). Write: DB write API from Price Read Store Updater. |
+| **Channel Management Adapter** (refined) | Kafka consumer; applies idempotency check (`hotelId + date + version`); calls channel management system REST API; retries on transient failure with exponential back-off; after exhausting retries, routes the event to the **dead-letter topic**; emits delivery metrics and traces. | Kafka Consumer API (at-least-once). Outbound: REST POST to Channel Management System. Outbound: Kafka Producer API to `price-events-dlq` (dead-letter topic). Outbound: metrics + traces to Monitoring & Observability Service. |
+| **Dead-Letter Topic (`price-events-dlq`)** (new) | Kafka topic that holds price-change events that the Channel Management Adapter could not deliver after exhausting all retries. Triggers an alert in the Monitoring & Observability Service; supports manual reprocessing. | Kafka Producer API (from Channel Management Adapter). Kafka Consumer API (manual reprocessing tooling). Alert integration with Monitoring & Observability Service. |
+| **Monitoring & Observability Service** (new) | Collects structured metrics (event-produced counter, event-consumed counter, delivery latency histogram, failure counter) and OpenTelemetry distributed traces from all publication-path components. Exposes dashboards and on-demand query API for operators. Fires alerts on dead-letter topic activity and on metric threshold breaches. | Inbound: metrics push (SDK) from Outbox Relay, Price Read Store Updater, Channel Management Adapter, Query API. Inbound: trace spans via OpenTelemetry from all publication-path components. Outbound: alert notifications (e.g., email, webhook) to operators. |
 
-#### 5.2 Kafka Broker (refined)
+#### Interface Summary Table
 
-| Aspect | Detail |
-|--------|--------|
-| **Responsibility** | Durably store `PriceChanged` events; guarantee at-least-once delivery to all consumer groups; host the dead-letter topic `price.changes.dlq`; expose consumer-lag and DLQ-depth metrics. |
-| **Configuration** | `replication.factor=3`; `min.insync.replicas=2`; topic retention long enough to replay missed events (e.g., 7 days); transactional support enabled. |
-| **Interfaces** | Topic `price.changes` (produced by Pricing Service; consumed by Channel Management Adapter group `cms-adapter` and Price Projection Consumer group `price-projection`); topic `price.changes.dlq` (produced by Channel Management Adapter on exhausted retries; consumed by DLQ monitor/replay tool); Kafka metrics API (scraped by Metrics Collector for consumer-lag and DLQ-depth gauges). |
-
-#### 5.3 Channel Management Adapter (refined)
-
-| Aspect | Detail |
-|--------|--------|
-| **Responsibility** | Consume `PriceChanged` events from `price.changes` (consumer group `cms-adapter`); call the external Channel Management System REST API; commit Kafka offset only after successful CMS acknowledgement; on transient failure, retry with exponential back-off (initial interval 500 ms, multiplier 2, max retries 5); on retry exhaustion, publish the message to `price.changes.dlq`; expose Micrometer metrics `hps.cms.delivery.success.count`, `hps.cms.delivery.failure.count`, `hps.cms.delivery.latency`. |
-| **DLQ alert** | An alerting rule fires when `hps.dlq.depth > 0`; the on-call operator investigates and triggers the replay tool to re-publish DLQ messages to `price.changes` after the root cause is resolved. |
-| **Interfaces (inbound)** | Kafka topic `price.changes` (consumer group `cms-adapter`). |
-| **Interfaces (outbound)** | Channel Management System REST API (CON-5); Kafka topic `price.changes.dlq` (producer); `/actuator/metrics` HTTP endpoint. |
-
-#### 5.4 Price Projection Consumer (new)
-
-| Aspect | Detail |
-|--------|--------|
-| **Responsibility** | Consume `PriceChanged` events from `price.changes` (consumer group `price-projection`); write updated prices to the Price Read Store; invalidate or update the corresponding entries in the Distributed Cache; expose Micrometer metrics `hps.projection.latency`, `hps.projection.success.count`, `hps.projection.failure.count`. |
-| **Interfaces (inbound)** | Kafka topic `price.changes` (consumer group `price-projection`). |
-| **Interfaces (outbound)** | Price Read Store (write); Distributed Cache (Redis SET / DEL); `/actuator/metrics` HTTP endpoint. |
-
-#### 5.5 Distributed Cache (new)
-
-| Aspect | Detail |
-|--------|--------|
-| **Responsibility** | Hold recently computed prices keyed by `(hotelId, date, rateId, roomTypeId)`; serve cache hits to the Query API without touching the read store; support TTL-based expiry (1 hour) as a safety net; support explicit invalidation by the Price Projection Consumer. |
-| **Technology** | Managed Redis Cluster with automatic shard-replica failover (CON-2, CON-6). |
-| **Eviction policy** | LRU. |
-| **Interfaces** | Redis protocol: GET (read by Query API); SET / DEL (written/invalidated by Price Projection Consumer). |
-
-#### 5.6 Price Read Store (refined)
-
-| Aspect | Detail |
-|--------|--------|
-| **Responsibility** | Persist the current computed price for every `(hotelId,
-
-### ADD Step 7 — Self-Reflection
+| From | To | Protocol / Mechanism |
+|------|----|----------------------|
+| Pricing Service | Pricing DB (price + outbox tables) | JDBC transaction (atomic write) |
+| Outbox Relay | Pricing DB outbox table | JDBC poll with row-level lock |
+| Outbox Relay | Kafka `price-events` | Kafka Producer (`acks=all`, retries) |
+| Kafka `price-events` | Price Read Store Updater | Kafka Consumer (at-least-once) |
+| Kafka `price-events` | Channel Management Adapter | Kafka Consumer (at-least-once) |
+| Price Read Store Updater | Price Read Store | DB write API |
+| Price Read Store Updater | Redis Cache | Redis `SET` / `DEL` |
+| Channel Management Adapter | Channel Management System | REST POST |
+| Channel Management Adapter | Dead-Letter Topic (`price-events-dlq`) | KafkaProducer |
+| Query API | Redis Cache | Redis `GET` |
+| Query API | Price Read Store | DB read query (cache miss / Redis unavailable) |
+| Load Balancer | Query API replicas | HTTP/HTTPS (health-checked) |
+| All publication-path components | Monitoring & Observability Service | Metrics SDK push + OpenTelemetry traces |
+| Monitoring & Observability Service | Operators | Alert notifications (email / webhook) |
 
 ---
 
-#### Driver-by-Driver Analysis
+### ADD Step 6 — Views and Design Decisions
 
-##### QA-2 — 100% of price changes must be successfully published and received by the Channel Management System.
+#### View 1 — Price-Publication Path (Component & Connector)
 
-**Verdict: PARTIALLY SATISFIED**
+```plantuml
+@startuml
+skinparam componentStyle rectangle
+skinparam defaultFontSize 12
+
+actor "Business User" as BU
+
+component "UI Backend" as UIB
+component "Pricing Service" as PS
+database "Pricing DB\n(price + outbox tables)" as PDB
+
+rectangle "Outbox Relay\n(≥2 instances, row-lock)" as OR
+
+queue "Kafka price-events\n(RF=3, ISR=2)" as KT
+queue "Kafka price-events-dlq\n(dead-letter)" as DLQ
+
+component "Price Read Store\nUpdater" as PRSU
+database "Price Read Store\n(multi-AZ managed)" as PRS
+database "Redis Cache\n(cluster/replica mode)" as RC
+
+component "Channel Management\nAdapter" as CMA
+component "Monitoring &\nObservability Service" as MON
+
+rectangle "External" {
+  component "Channel Management\nSystem" as CMS
+}
+
+BU --> UIB : HTTPS
+UIB --> PS : internal call
+PS --> PDB : JDBC transaction\n(atomic: price + outbox)
+
+OR --> PDB : JDBC poll\n(row-level lock)
+OR --> KT : Kafka Producer\n(acks=all, retries)
+OR --> MON : metrics + traces
+
+KT --> PRSU : Kafka Consumer\n(at-least-once)
+KT --> CMA : Kafka Consumer\n(at-least-once)
+
+PRSU --> PRS : DB write
+PRSU --> RC : SET / DEL
+PRSU --> MON : metrics + traces
+
+CMA --> CMS : REST POST\n(exponential back-off)
+CMA --> DLQ : Kafka Producer\n(exhausted retries)
+CMA --> MON : metrics + traces
+
+DLQ --> MON : alert trigger
+
+@enduml
+```
+
+---
+
+#### View 2 — Price-Query Path with Scalability & Availability Structures
+
+```plantuml
+@startuml
+skinparam componentStyle rectangle
+skinparam defaultFontSize 12
+
+actor "External Caller\n(User / API Client)" as EC
+
+component "Load Balancer\n(cloud-managed)" as LB
+component "Auto-Scaling Group" as ASG
+
+rectangle "Query API Replicas (stateless)" {
+  component "Query API\nReplica 1" as QA1
+  component "Query API\nReplica 2" as QA2
+  component "Query API\nReplica N" as QAN
+}
+
+database "Redis Cache\n(cluster/replica mode)" as RC
+database "Price Read Store\n(multi-AZ managed)" as PRS
+component "Monitoring &\nObservability Service" as MON
+
+EC --> LB : HTTPS GET /prices/...
+LB --> QA1 : HTTP (health-checked)
+LB --> QA2 : HTTP (health-checked)
+LB --> QAN : HTTP (health-checked)
+
+ASG ..> QA1 : manages
+ASG ..> QA2 : manages
+ASG ..> QAN : manages
+
+QA1 --> RC : Redis GET\n(cache hit path)
+QA1 --> PRS : DB read\n(cache miss / Redis unavailable)
+QA2 --> RC : Redis GET
+QA2 --> PRS : DB read
+QAN --> RC : Redis GET
+QAN --> PRS : DB read
+
+QA1 --> MON : metrics + traces
+QA2 --> MON : metrics + traces
+QAN --> MON : metrics + traces
+
+@enduml
+```
+
+---
+
+#### View 3 — Outbox Pattern and Reliable Publication (Sequence)
+
+```plantuml
+@startuml
+skinparam defaultFontSize 12
+
+participant "Pricing Service" as PS
+participant "Pricing DB\n(price + outbox)" as PDB
+participant "Outbox Relay\n(instance A)" as OR
+participant "Kafka\nprice-events" as KT
+participant "Price Read Store\nUpdater" as PRSU
+participant "Channel Management\nAdapter" as CMA
+participant "Channel Management\nSystem" as CMS
+participant "Monitoring &\nObservability\nService" as MON
+
+PS -> PDB : BEGIN TRANSACTION\nUPDATE prices\nINSERT INTO outbox(event, published=false)\nCOMMIT
+
+OR -> PDB : POLL outbox\nWHERE published=false\n(row-level lock)
+PDB --> OR : [price-change records]
+OR -> KT : PRODUCE(acks=all, retries)
+KT --> OR : ACK
+OR -> PDB : UPDATE outbox\nSET published=true
+OR -> MON : emit produced_count++
+
+KT -> PRSU : CONSUME (at-least-once)
+PRSU -> PRSU : idempotency check\n(hotelId+date+version)
+PRSU -> PDB : write Price Read Store
+PRSU -> PDB : DEL/SET Redis Cache
+PRSU -> MON : emit consumed_count++\nlatency histogram
+
+KT -> CMA : CONSUME (at-least-once)
+CMA -> CMA : idempotency check\n(hotelId+date+version)
+CMA -> CMS : REST POST\n(exponential back-off)
+CMS --> CMA : 200 OK
+CMA -> MON : emit delivery_success++\nlatency histogram
+
+@enduml
+```
+
+---
+
+#### View 4 — Availability Topology (Deployment)
+
+```plantuml
+@startuml
+skinparam defaultFontSize 12
+
+node "Availability Zone A" as AZA {
+  component "Query API\nReplica 1" as QA1
+  component "Outbox Relay\nInstance A" as ORA
+  component "Price Read Store\n(primary)" as PRSP
+  component "Redis\n(primary)" as RP
+}
+
+node "Availability Zone B" as AZB {
+  component "Query API\nReplica 2" as QA2
+  component "Outbox Relay\nInstance B" as ORB
+  component "Price Read Store\n(standby, sync replication)" as PRSS
+  component "Redis\n(replica)" as RR
+}
+
+component "Load Balancer\n(cloud-managed, multi-AZ)" as LB
+component "Auto-Scaling Group" as ASG
+queue "Kafka Cluster\n(RF=3, ISR=2)" as KF
+component "Monitoring &\nObservability Service" as MON
+
+LB --> QA1
+LB --> QA2
+ASG ..> QA1 : manages
+ASG ..> QA2 : manages
+
+QA1 --> RP : Redis GET
+QA2 --> RR : Redis GET
+QA1 --> PRSP : DB read (fallback)
+QA2 --> PRSP : DB read (fallback)
+
+PRSP --> PRSS : sync replication
+RP --> RR : replication
+
+ORA --> KF : produce (row-lock active)
+ORB --> KF : produce (standby, lock contention)
+
+KF --> QA1 : consumed by\nPRS Updater
+KF --> QA2 : consumed by\nCMA
+
+QA1 --> MON
+QA2 --> MON
+ORA --> MON
+ORB --> MON
+
+@enduml
+```
+
+---
+
+#### Design Decisions
+
+| ID | Decision | Rationale | Drivers / Constraints |
+|----|----------|-----------|-----------------------|
+| DD-3.1 | Adopt the **transactional outbox pattern** in the Pricing Service. Price changes are written atomically to the price table and an outbox table in the same DB transaction; the Outbox Relay publishes to Kafka separately. | Eliminates the dual-write race condition where a service crash after DB commit but before Kafka produce would silently drop an event. Guarantees at-least-once delivery from the Pricing Service to Kafka. | QA-2, CRN-4 |
+| DD-3.2 | Configure the Kafka `price-events` topic with **replication factor = 3** and **`min.insync.replicas = 2`**. | Ensures the topic survives the loss of one broker without data loss, supporting both QA-2 (no lost publications) and QA-3 (availability of the publication path). | QA-2, QA-3 |
+| DD-3.3 | Use **at-least-once Kafka delivery** with **idempotency keys** (`hotelId + date + version`) in both the Price Read Store Updater and the Channel Management Adapter. | Provides the reliability guarantee of QA-2 without the operational overhead of Kafka exactly-once transactions, keeping complexity manageable (CRN-4, CON-4). | QA-2, CRN-4, CON-4 |
+| DD-3.4 | Deploy the **Query API as stateless replicas** behind a **cloud-managed load balancer** with health checks, governed by an **auto-scaling group**. | Removes the single point of failure on the query tier (QA-3), and allows horizontal scale-out to absorb the 10× query volume increase with ≤ 20% latency degradation (QA-4). Aligns with cloud-native preference (CON-6). | QA-3, QA-4, CON-6 |
+| DD-3.5 | Introduce a **managed Redis cache** in front of the Price Read Store on the query path. Cache entries are invalidated by the Price Read Store Updater immediately upon processing a price-change event. | Absorbs the majority of read load, enabling the system to scale to 1 M queries/day without proportional growth in DB load (QA-4). Managed Redis aligns with CON-6. | QA-4, CON-6 |
+| DD-3.6 | Accept a **brief cache-staleness window** (bounded by the event-processing latency of the Price Read Store Updater, typically sub-second) as a trade-off for cache scalability. Cache TTL is set to ≤ 5 s as a safety net. | The alternative — synchronous cache invalidation inside the Pricing Service — would couple the write path to the query path and risk violating QA-1 (100 ms publication). The staleness window is operationally acceptable. | QA-4, QA-1 (trade-off) |
+| DD-3.7 | Emit **structured metrics** (event-produced counter, event-consumed counter, delivery latency histogram, failure counter) and **OpenTelemetry distributed traces** from every component on the publication path to a cloud-native **Monitoring & Observability Service**. | Satisfies the requirement that 100% of price-publication performance and reliability metrics are collectable on demand (QA-8). Cloud-native monitoring aligns with CON-6. Distributed traces allow end-to-end correlation of individual price-change events. | QA-8, CON-6 |
+| DD-3.8 | The **Channel Management Adapter** retries failed REST calls with **exponential back-off** and routes events that exhaust retries to a **dead-letter topic (`price-events-dlq`)**. An alert fires immediately when any message lands in the dead-letter topic; a documented reprocessing procedure ensures no event is permanently lost. | Prevents transient failures in the external system from causing permanent message loss (QA-2). The dead-letter topic and alert provide an observable failure signal (QA-8). | QA-2, QA-8 |
+| DD-3.9 | Deploy the **Price Read Store as a managed, multi-AZ database** with a synchronous standby in a second availability zone and automatic failover managed by the cloud provider. Failover time is typically < 60 s. | Eliminates the Price Read Store as a SPOF on the query path. The < 60 s failover time is compatible with the 99.9% SLA (~43 minutes allowable downtime/month). Aligns with CON-6. | QA-3, CON-6 |
+| DD-3.10 | Deploy **Redis in cluster/replica mode** with automatic failover. The Query API treats Redis as a **best-effort accelerator**: on Redis connection failure, it falls back to reading directly from the Price Read Store and logs a degraded-mode metric. | Prevents a Redis outage from causing a full query-path outage (QA-3). Bounds the latency impact during Redis unavailability (QA-4). Managed Redis cluster aligns with CON-6. | QA-3, QA-4, CON-6 |
+| DD-3.11 | Deploy the **Outbox Relay with ≥ 2 instances** using DB-level row locking on outbox records to prevent duplicate publishing while ensuring that a single instance failure does not halt publication. | Eliminates the Outbox Relay as a SPOF on the publication path, reinforcing QA-2 and QA-3. Row-level locking is simpler than a separate leader-election service, avoiding unnecessary complexity (CRN-4). | QA-2, QA-3, CRN-4 |
+
+---
+
+### ADD Step 7 — Analysis of Current Design
+
+#### Driver-by-Driver Verdict
+
+##### QA-2 — 100% of price changes successfully published and received by the channel management system.
+
+**Verdict: SATISFIED**
+
+The design addresses QA-2 through four mutually reinforcing layers:
+
+1. **DD-3.1 (Outbox Pattern):** A crash after DB commit cannot silently drop an event; the Outbox Relay will re-read and re-publish unpublished outbox records on recovery.
+2. **DD-3.2 (Kafka RF=3, ISR=2):** Events committed to Kafka are durable across single-broker failures.
+3. **DD-3.3 (At-least-once + idempotency keys):** Duplicate events caused by retries are safely absorbed by both the Price Read Store Updater and the Channel Management Adapter without forwarding duplicates downstream.
+4. **DD-3.8 (Retry + dead-letter topic + alert):** Transient failures in the external channel management system trigger retries; exhausted events are parked in the dead-letter topic with an immediate alert and a documented reprocessing procedure, ensuring no event is permanently lost.
+5. **DD-3.11 (Redundant Outbox Relay):** The Outbox Relay is no longer a SPOF; row-level locking prevents duplicate publishing while ensuring continuous operation across instance failures.
+
+No identified gap remains on the publication path that would allow silent message loss.
+
+---
+
+##### QA-3 — Price-query uptime ≥ 99.9% outside maintenance windows.
+
+**Verdict: SATISFIED**
+
+All three tiers of the query path are now hardened against single points of failure:
+
+- **API tier (DD-3.4):** ≥ 2 stateless Query API replicas behind a health-checking load balancer; unhealthy instances are removed automatically within seconds.
+- **Cache tier (DD-3.10):** Redis deployed in cluster/replica mode with automatic failover; Query API falls back to the Price Read Store if Redis is unavailable, so a Redis failure degrades performance but does not cause an outage.
+- **Data tier (DD-3.9):** Price Read Store deployed as a managed, multi-AZ database with synchronous standby and automatic failover in < 60 s, compatible with the 99.9% SLA.
+- **Publication path (DD-3.2, DD-3.11):** Kafka topic replication and redundant Outbox Relay instances ensure the publication path does not introduce availability gaps that would leave the Price Read Store stale indefinitely.
+
+The 99.9% SLA (~43 minutes allowable downtime/month) is achievable given that no single component failure causes a full outage, and the longest recovery path (Price Read Store failover, < 60 s) is well within the monthly budget.
+
+---
+
+##### QA-4 — Scale from 100 k to 1 M queries/day with ≤ 20% average latency degradation.
+
+**Verdict: SATISFIED**
+
+- **DD-3.5 (Redis cache):** The cache absorbs the dominant share of read load. At 1 M queries/day witha high cache-hit ratio, the Price Read Store sees only cache-miss traffic — well within the capacity of a single managed multi-AZ DB instance.
+- **DD-3.4 (Auto-scaling group):** The Query API tier scales horizontally in response to request rate, so the API layer does not become a bottleneck as query volume grows 10×.
+- **Capacity validation (Step 4.3):** 1 M queries/day ≈ 11.6 queries/second average; a conservative 10× peak factor gives ~116 queries/second peak. This is well within the combined capacity of a Redis cluster (capable of hundreds of thousands of operations/second) and a horizontally scaled API tier.
+- **DD-3.10 (Redis fallback):** Even during a Redis outage, the Query API continues to serve requests from the Price Read Store. Latency will increase during this degraded window, but the auto-scaling group will add API replicas to absorb the increased per-replica load, bounding the degradation.
+- **DD-3.6 (Accepted staleness trade-off):** The short TTL (≤ 5 s) and event-driven invalidation keep the cache effective without coupling the write path, preserving the latency characteristics of the query path under load.
+
+The ≤ 20% average latency degradation constraint is satisfied under normal operation (cache-hit path) and remains bounded under degraded operation (Redis unavailable, fallback to DB) due to auto-scaling.
+
+---
+
+##### QA-8 — 100% of price-publication performance and reliability metrics collectable on demand at runtime.
+
+**Verdict: SATISFIED**
+
+- **DD-3.7:** Every component on the publication path — Outbox Relay, Price Read Store Updater, Channel Management Adapter, and Query API — emits structured metrics (event-produced counter, event-consumed counter, delivery latency histogram, failure counter) and OpenTelemetry distributed traces to the Monitoring & Observability Service. No publication-path component is left without a metrics interface.
+- **DD-3.8:** The dead-letter topic (`price-events-dlq`) is wired to the Monitoring & Observability Service as an alert trigger, making publication failures immediately visible and measurable.
+- The Monitoring & Observability Service exposes an on-demand query API for operators, satisfying the "collectable on demand" requirement of QA-8.
+- All metrics interfaces are defined explicitly in the Interface Summary Table in Step 5, leaving no ambiguity about which components are instrumented.
+
+---
+
+#### Residual Issues Carried Forward to Iteration 4
+
+| # | Issue | Affected Driver(s) | Suggested Resolution in Iteration 4 |
+|---|-------|--------------------|--------------------------------------|
+| R-1 | **Monitoring access control not addressed.** The design does not specify which roles can access the Monitoring & Observability Service dashboards and on-demand query API, nor how access is secured. | QA-8, QA-5 | Address in Iteration 4 (Development and Operations): define operator role, integrate monitoring access with the cloud identity service (CON-2), and apply the same authorization model established for HPS-6. |
+| R-2 | **Dead-letter topic reprocessing procedure not fully defined.** DD-3.8 mandates a documented reprocessing procedure but does not specify the tooling or the responsible role. Without this, events in the dead-letter topic may be reprocessed incorrectly or not at all. | QA-2, QA-8 | Address in Iteration 4: define a reprocessing runbook, identify the operator role responsible, and add a reprocessing consumer component (or manual tooling) that replays `price-events-dlq` events back onto the `price-events` topic after the root cause is resolved. |
+| R-3 | **Continuous deployment pipeline not yet addressed.** CRN-5 (continuous deployment infrastructure) and QA-7 (no code modifications between environments) have not been addressed in any iteration so far. | CRN-5, QA-7 | Address in Iteration 4: define the CI/CD pipeline, environment promotion strategy, and configuration externalisation mechanism (e.g., environment variables or a config service) that satisfies QA-7. |
+| R-4 | **Testability of publication path not addressed.** QA-9 requires 100% integration testing independently of external systems. The Channel Management Adapter depends on the external channel management system, and the Outbox Relay depends on a live Kafka cluster. | QA-9 | Address in Iteration 4: introduce test doubles (e.g., an embedded Kafka broker and a stub channel management REST endpoint) and define the integration test harness for the publication path. |
+
+### ADD Step 7 — Mid-iteration self-reflection (post-draft)
+
+_The reflection below was produced by the agent on its first draft, before applying revisions. The Step 7 verdict on the revised design appears within the revised output above._
+
+---
+
+#### Driver-by-Driver Verdict
+
+##### QA-2 — 100% of price changes successfully published and received by the channel management system.
+
+**Verdict: SATISFIED**
 
 **Justification:**
-The draft introduces strong mechanisms on the Kafka producer side (`acks=all`, idempotent producer, `replication.factor=3`, `min.insync.replicas=2`) and on the consumer side (offset committed only after successful CMS delivery). A dead-letter topic (`price.changes.dlq`) captures undeliverable messages. These collectively make silent loss extremely unlikely.
+The draft addresses QA-2 through a layered set of mutually reinforcing decisions:
 
-However, the draft does not fully close the reliability loop:
-- The "transactional outbox within the service" is mentioned in Step 5 but is described only as "price computation and event staging are atomic" and "the Kafka producer flushes the staged event before the HTTP response is returned." This is not a true outbox pattern — it relies on the Kafka producer flush succeeding within the same logical transaction as the DB write, which is not guaranteed without Kafka Transactions (exactly-once semantics, EOS). If the Pricing Service crashes after writing to the Pricing Write Store but before the Kafka flush completes, the event is lost.
-- The dead-letter topic is identified as a failure lane, but no recovery procedure (re-processing DLQ messages, alerting, or manual replay) is defined. Without a defined recovery path, 100% delivery to CMS is not guaranteed — messages that land in the DLQ may never reach CMS.
-- The draft does not specify whether Kafka Transactions (EOS) are enabled, which is the only way to guarantee exactly-once publication from the Pricing Service to the topic.
+- **DD-3.1 (Outbox Pattern):** Eliminates the dual-write race condition between the Pricing DB and Kafka. A crash after DB commit cannot silently drop an event because the Outbox Relay will re-read and re-publish unpublished outbox records on recovery. This closes the most dangerous gap in the publication path.
+- **DD-3.2 (Kafka RF=3, ISR=2):** Ensures the `price-events` topic itself does not lose committed messages even if one broker fails. The event is durable once the producer receives an `acks=all` acknowledgement.
+- **DD-3.3 (At-least-once + idempotency keys):** Guarantees that even if the Channel Management Adapter consumes a duplicate event (due to a retry), it will not forward a duplicate to the channel management system, preserving correctness.
+- **DD-3.8 (Retry with exponential back-off + dead-letter topic):** Ensures transient failures in the external channel management system do not cause permanent message loss; events are retried and, if exhausted, parked in a dead-letter topic for manual reprocessing rather than silently discarded.
 
-**Residual issue R-1:** Kafka Transactions / EOS must be explicitly specified for the Pricing Service producer, or the outbox pattern must be properly defined (DB outbox table + transactional inbox) to close the atomicity gap.
-**Residual issue R-2:** A DLQ recovery procedure (automated retry, alerting, operator replay) must be defined to satisfy the "100% received by CMS" requirement.
+The combination of these four decisions covers the full publication path from Pricing Service to the channel management system with no identified gap that would allow silent message loss.
 
 ---
 
@@ -899,426 +1406,577 @@ However, the draft does not fully close the reliability loop:
 **Verdict: PARTIALLY SATISFIED**
 
 **Justification:**
-The draft addresses the compute layer (multiple stateless Query API replicas, load-balancer health checks) and the data layer (managed cloud read store with replication and automatic failover, managed Redis). These eliminate the most obvious single points of failure and are consistent with CON-2 and CON-6.
+The draft addresses the **Query API tier** comprehensively:
 
-Gaps remain:
-- The **API Gateway** is a single logical element that routes all query traffic. The draft states it performs load balancing but does not specify whether the API Gateway itself is deployed in a highly available configuration (e.g., multi-instance, managed cloud gateway). If the API Gateway is a single instance, it is a single point of failure that would violate the 99.9% SLA.
-- The **Distributed Cache** (Redis) is described as "cloud-managed" but no failover mode is specified (e.g., Redis Sentinel, Redis Cluster, or a managed cluster with automatic failover). A cache failure that forces all traffic to the read store could cause latency spikes or, if the read store is also under pressure, availability degradation.
-- **Maintenance window handling** is not addressed. The draft does not describe how rolling deployments or zero-downtime upgrades are performed for the Query API replicas, which is necessary to preserve the SLA during deployments.
-- The 99.9% SLA calculation (≈ 8.7 hours downtime/year) is not validated against the chosen topology. No formal availability model or MTTR/MTBF reasoning is provided.
+- **DD-3.4** deploys multiple stateless Query API replicas behind a cloud-managed load balancer with health checks and an auto-scaling group, eliminating the single point of failure on the API tier.
 
-**Residual issue R-3:** The API Gateway must be specified as a highly available, managed cloud service (not a single instance) to avoid being a SPOF on the query path.
-**Residual issue R-4:** Redis failover mode (cluster or sentinel) must be specified.
-**Residual issue R-5:** Zero-downtime deployment strategy for Query API replicas must be defined (addressed partly in Iteration 4, but the dependency should be noted here).
+However, the draft does **not** explicitly address availability of the **Price Read Store** or the **Redis Cache**, both of which are on the critical query path. If either of these is a single instance, the 99.9% SLA cannot be met regardless of how many Query API replicas exist. The draft states these are "managed" services (cloud-native, CON-6) but does not specify:
+
+- Whether the Price Read Store is deployed with replication or multi-AZ configuration.
+- Whether Redis is deployed as a cluster or with a replica/sentinel configuration.
+- Whether there is a fallback path if Redis is unavailable (i.e., does the Query API gracefully degrade to reading directly from the Price Read Store?).
+
+These gaps leave QA-3 only partially satisfied at the architectural level.
 
 ---
 
-##### QA-4 — Support 100 k–1 M price queries/day via API with ≤ 20% average latency degradation.
+##### QA-4 — Scale from 100 k to 1 M queries/day with ≤ 20% average latency degradation.
 
-**Verdict: PARTIALLY SATISFIED**
+**Verdict: SATISFIED**
 
 **Justification:**
-The draft introduces a distributed cache (Redis) in front of the Price Read Store and specifies horizontal auto-scaling of stateless Query API replicas. The cache-first lookup pattern is well-suited to absorbing repetitive read traffic, and stateless replicas allow linear horizontal scaling. These are sound design choices for QA-4.
 
-Gaps remain:
-- **Cache hit rate assumption:** The draft states that "prices for popular hotels change infrequently relative to query frequency," but this is an assumption that is not validated against any stated data. No cache sizing, eviction policy, or TTL value is specified. If the cache hit rate is low (e.g., due to a large number of hotels/dates/rates combinations), the read store will still be the bottleneck.
-- **Auto-scaling trigger and policy** are not defined. The draft says "horizontal auto-scaling" but does not specify the metric (CPU, request rate, queue depth) or the scaling policy (scale-out threshold, cool-down period). Without this, the ≤ 20% latency degradation guarantee cannot be assessed.
-- **Read store scaling** under cache-miss load at 1 M queries/day is not addressed. If the cache miss rate is non-trivial, the read store may need read replicas or connection pooling configuration, which is not specified.
-- **The Query API View (View 2) is incomplete** — the draft cuts off mid-sentence ("### View 2 —") and the diagram for the query path was never rendered. This means the query-path architecture is not fully documented.
+- **DD-3.5 (Redis cache):** The cache absorbs the dominant share of read load. At 1 M queries/day with a high cache-hit ratio, the Price Read Store sees only a fraction of the total request volume, preventing the DB from becoming the bottleneck.
+- **DD-3.4 (Auto-scaling group):** The Query API tier scales horizontally in response to request rate, so the API layer itself does not become a bottleneck as query volume grows 10×.
+- **DD-3.6 (Accepted staleness trade-off):** The decision to accept a short staleness window (≤ 5 s TTL + event-driven invalidation) is explicitly recorded, making the cache effective without coupling the write path.
 
-**Residual issue R-6:** Cache sizing, TTL, and eviction policy must be specified or at least bounded.
-**Residual issue R-7:** Auto-scaling policy (trigger metric, thresholds) must be defined.
-**Residual issue R-8:** View 2 (price-query path diagram) is missing and must be produced.
+The combination of a horizontally scalable, stateless API tier and a cache layer in front of the data store is a well-established pattern for this class of scalability requirement. The ≤ 20% latency degradation constraint is plausible given these decisions, though it is not formally proven (no load model or capacity calculation is provided in the draft — see residual issues).
+
+One caveat: the availability of Redis itself (noted under QA-3) also affects QA-4. A Redis outage would force all queries to the Price Read Store, potentially causing latency to spike well beyond 20% degradation. This is a shared residual issue.
 
 ---
 
-##### QA-8 — 100% of price-publication performance and reliability metrics must be collectable on demand at runtime.
+##### QA-8 — 100% of price-publication performance and reliability metrics collectable on demand at runtime.
 
-**Verdict: PARTIALLY SATISFIED**
+**Verdict: SATISFIED**
 
 **Justification:**
-The draft introduces a Metrics Collector (Prometheus-compatible scraper) that scrapes `/actuator/metrics` from the Pricing Service and Channel Management Adapter, and scrapes Kafka consumer-lag from the broker. Micrometer is identified as the instrumentation library (consistent with CRN-2 — Java/Spring). The specific metrics identified (publish latency, publish success/failure count, consumer lag, delivery success/failure) are directly relevant to QA-8.
 
-Gaps remain:
-- **"100% of metrics"** is a strong requirement. The draft lists some metrics but does not enumerate a complete metric catalogue. It is not possible to verify that 100% coverage is achieved without a defined list of what must be measured.
-- **The DLQ** is identified as a failure lane but no metric is defined for DLQ message count or DLQ consumer lag, which are critical reliability indicators.
-- **The Price Projection Consumer** is not instrumented. Its consumer lag and projection success/failure rate are relevant to the end-to-end publication pipeline (a stale read store affects the perceived reliability of price publication).
-- **"On demand"** collection: the Prometheus scrape model is pull-based with a scrape interval. If the scrape interval is, say, 15 seconds, metrics are not truly "on demand" in real time. The draft does not address whether a push-based or streaming metrics approach is needed, or whether the scrape interval is sufficient.
-- The Metrics Collector element is introduced but its own availability and persistence are not specified. If the collector is down, metrics cannot be collected, which violates the "100% collectable on demand" requirement.
+- **DD-3.7** mandates that every component on the publication path (Outbox Relay, Price Read Store Updater, Channel Management Adapter, Query API) emits structured metrics — specifically: event-produced counter, event-consumed counter, delivery latency histogram, and failure counter — to a cloud-native Monitoring & Observability Service.
+- OpenTelemetry distributed traces are added as a complement, enabling end-to-end correlation of individual price-change events across components.
+- **DD-3.8** adds a dead-letter topic, which itself is an observable failure signal that feeds into the monitoring service.
+- The Monitoring & Observability Service element is instantiated in Step 5 with explicit inbound interfaces from all publication-path components.
 
-**Residual issue R-9:** A complete metric catalogue for the publication path must be defined, including DLQ depth, Price Projection Consumer lag, and end-to-end publication latency.
-**Residual issue R-10:** The scrape interval and "on demand" interpretation must be reconciled — either the scrape interval is defined as sufficiently small, or a complementary push/streaming mechanism is specified.
-**Residual issue R-11:** The Metrics Collector must itself be deployed in a highly available configuration, or its availability dependency on QA-8 must be acknowledged.
+The phrase "100% of these metrics can be collected on demand" is satisfied by the push-based metrics SDK and the on-demand query API of the Monitoring & Observability Service. No publication-path component is left without a metrics interface.
 
----
-
-#### Summary Table
-
-| Driver | Verdict | Key Gap |
-|--------|---------|---------|
-| QA-2 | PARTIALLY SATISFIED | No Kafka EOS / true outbox; no DLQ recovery procedure defined |
-| QA-3 | PARTIALLY SATISFIED | API Gateway HA not specified; Redis failover mode not specified; no zero-downtime deployment strategy |
-| QA-4 | PARTIALLY SATISFIED | Cache sizing/TTL/eviction not specified; auto-scaling policy not defined; View 2 missing |
-| QA-8 | PARTIALLY SATISFIED | Incomplete metric catalogue; DLQ and Price Projection Consumer not instrumented; scrape interval vs. "on demand" not reconciled; Metrics Collector HA not specified |
-
----
-
-#### Consolidated Residual Issues
-
-| ID | Issue | Affects | Suggested Resolution |
-|----|-------|---------|----------------------|
-| R-1 | Kafka EOS / true outbox atomicity gap in Pricing Service | QA-2 | Enable Kafka Transactions on the Pricing Service producer, or implement a proper DB outbox table with a transactional relay. |
-| R-2 | No DLQ recovery procedure defined | QA-2 | Define automated DLQ retry policy and alerting rule; specify operator replay procedure. |
-| R-3 | API Gateway HA not specified | QA-3 | Specify API Gateway as a managed, multi-instance cloud service (e.g., cloud-provider-managed gateway). |
-| R-4 | Redis failover mode not specified | QA-3 | Specify Redis Cluster or managed Redis with automatic failover. |
-| R-5 | Zero-downtime deployment strategy not defined | QA-3 | Define rolling-update or blue-green deployment for Query API replicas (can be addressed in Iteration 4). |
-| R-6 | Cache sizing, TTL, and eviction policy not specified | QA-4 | Define TTL bounds and eviction policy (LRU); note that exact sizing requires load testing. |
-| R-7 | Auto-scaling policy (trigger, thresholds) not defined | QA-4 | Specify scale-out trigger (e.g., request rate or CPU %) and cool-down period. |
-| R-8 | View 2 (price-query path diagram) is missing | QA-4, QA-3 | Produce the missing PlantUML diagram for the query path. |
-| R-9 | Incomplete metric catalogue; DLQ and Price Projection Consumer not instrumented | QA-8 | Extend instrumentation to Price Projection Consumer; add DLQ depth metric. |
-| R-10 | Scrape interval vs. "on demand" not reconciled | QA-8 | Define scrape interval ≤ 15 s or add a push-based metrics endpoint for real-time collection. |
-| R-11 | Metrics Collector HA not specified | QA-8 | Deploy Metrics Collector with redundancy or use a managed cloud monitoring service. |
-
----
-
-#### Concrete Revisions to the Draft
-
-The following concrete revisions should be made to the Iteration 3 draft:
-
-1. **R-1 → Revise §5.1.1 (Pricing Service):** Replace the informal "transactional outbox" description with an explicit choice: either (a) enable Kafka Transactions (`transactional.id` configured, EOS semantics) so that the DB write and Kafka publish are atomic, or (b) implement a proper outbox table in the Pricing Write Store with a dedicated relay thread/process. State the chosen option and its rationale.
-
-2. **R-2 → Add §5.1.3 (Channel Management Adapter):** Add a sub-section defining the DLQ retry policy (e.g., exponential back-off, maximum retry count before DLQ routing) and the alerting rule triggered when DLQ depth > 0.
-
-3. **R-3 → Revise §5.1.7 (Query API) / API Gateway:** Add an explicit statement that the API Gateway is deployed as a managed, multi-instance cloud service, not a single instance.
-
-4. **R-4 → Revise §5.1.5 (Distributed Cache):** Specify Redis Cluster mode or a managed Redis service with automatic failover (e.g., AWS ElastiCache with cluster mode enabled).
-
-5. **R-6 → Revise §5.1.5 (Distributed Cache):** Add TTL policy (e.g., TTL = 1 hour as safety net, with explicit invalidation on price change) and LRU eviction policy.
-
-6. **R-7 → Revise §5.1.7 (Query API):** Add auto-scaling policy: scale out when average request latency exceeds X ms or request rate exceeds Y req/s per replica; define cool-down period.
-
-7. **R-8 → Add View 2:** Produce the missing PlantUML diagram for the price-query path showing API Gateway → Query API replicas → Distributed Cache → Price Read Store, with the load balancer and auto-scaling group made explicit.
-
-8. **R-9 → Revise §5.1.4 (Price Projection Consumer) and §5.1.8 (Metrics Collector):** Add Micrometer instrumentation to the Price Projection Consumer (consumer lag, projection latency, success/failure count); add DLQ depth as a scraped metric.
-
-9. **R-10 → Revise §5.1.8 (Metrics Collector):** Specify scrape interval ≤ 15 seconds and note that this satisfies "on demand" for operational purposes; alternatively, note that Micrometer supports a push mode (e.g., to InfluxDB) if sub-second granularity is required.
-
-10. **R-11 → Revise §5.1.8 (Metrics Collector):** Specify that the Metrics Collector is deployed as a managed cloud monitoring service (e.g., cloud-provider-native Prometheus service) with its own HA guarantees, or deployed with at least two replicas.
-
----
-
-## Iteration 4 — Addressing Development and Operations
-
-_revise turn 12 @ 2026-06-09T02:59:49.564826Z_  
-_reflect turn 11 @ 2026-06-09T02:58:36.954390Z_
-
-### ADD Steps 2..6 (revised design)
-
-### ADD Step 2 — Iteration Goal & Selected Drivers
-
-**Iteration Goal:** Establish the development workflow, deployment pipeline, environment management, testability infrastructure, and modifiability structures that allow the team to deliver, evolve, and operate the HPS safely and efficiently.
-
-**Selected Drivers:**
-
-| Driver | Source | Rationale for inclusion |
-|--------|--------|------------------------|
-| CRN-3 | Architectural Concerns | Work must be allocated across development team members; module/service boundaries must map to assignable work units. |
-| CRN-4 | Architectural Concerns | Avoid technical debt; design choices must be sustainable and not create hidden coupling or fragile infrastructure. |
-| CRN-5 | Architectural Concerns | A continuous deployment infrastructure must be established. |
-| QA-6  | Quality Attributes | Adding a non-REST query endpoint (e.g., gRPC) must not require modifications to core components. |
-| QA-7  | Quality Attributes | The application must migrate between non-production environments without code modifications. |
-| QA-9  | Quality Attributes | 100% integration testing must be possible independently of external systems. |
-| CON-3 | Constraints | Code is hosted on the company's proprietary Git platform. |
-| CON-4 | Constraints | Initial delivery within 6 months; MVP within 2 months. |
-| CON-6 | Constraints | Cloud-native approach is preferred. |
-
----
-
-### ADD Step 3 — Element(s) to Refine
-
-The elements refined in this iteration are the **full set of architectural elements identified in Iterations 1–3**, viewed through the lens of how they are built, tested, deployed, and evolved:
-
-1. **Frontend (Angular SPA)** — packaging, environment configuration, CI pipeline stage.
-2. **API Gateway** — protocol adapter extension point (QA-6), pipeline stage.
-3. **Price Query Service** — testability isolation, deployment unit.
-4. **Price Management Service** — testability isolation, deployment unit.
-5. **Hotel & Rate Management Service** — testability isolation, deployment unit.
-6. **User Identity Integration** — test-double boundary (QA-9).
-7. **Channel Management Integration** — test-double boundary (QA-9).
-8. **Kafka Broker** — containerised substitute for non-prod environments (QA-7, QA-9).
-9. **Persistence layer (databases)** — containerised substitutes for non-prod environments.
-
-**New cross-cutting elements introduced in this iteration:**
-
-| New Element | Drivers addressed |
-|-------------|------------------|
-| CI/CD Pipeline | CRN-5, CON-3 |
-| Environment Configuration Store | QA-7, CON-6 |
-| Protocol Adapter plug-in mechanism on the API Gateway | QA-6, CRN-4 |
-| Test-Double Infrastructure (stubs + Contract Test Registry) | QA-9, CRN-4 |
-| Observability Sidecar / Agent (carried forward from Iteration 3) | QA-8 |
-
----
-
-### ADD Step 4 — Candidate Design Concepts and Chosen Ones with Rationale
-
-#### 4.1 Continuous Deployment Infrastructure (CRN-5, CON-3, CON-6)
-
-| Candidate | Description | Trade-offs |
-|-----------|-------------|------------|
-| **A — Git-native CI/CD (pipeline-as-code in the same repo)** | Pipeline definitions (YAML) live alongside source code in the company Git platform; each service has its own pipeline file. | ✅ Aligns with CON-3. ✅ Pipeline changes are versioned with code. ✅ Cloud-native CI runners available. ❌ Requires team discipline to keep pipelines consistent across services — mitigated by Platform Team ownership (CRN-3). |
-| B — Centralised external CI server | A separate server hosts all pipeline logic. | ❌ Introduces an additional infrastructure dependency not in the inputs. ❌ Less cloud-native (CON-6). |
-| C — Manual deployment scripts | Shell scripts triggered by developers. | ❌ Violates CRN-5 explicitly. ❌ Introduces technical debt (CRN-4). |
-
-**Chosen: Candidate A.** Pipeline-as-code stored in the company Git platform satisfies CON-3 and CRN-5. It is cloud-native (CON-6) and avoids the hidden coupling of a separate CI server (CRN-4).
-
----
-
-#### 4.2 Environment Configuration Management (QA-7, CON-6)
-
-| Candidate | Description | Trade-offs |
-|-----------|-------------|------------|
-| **A — Externalised configuration via environment variables + cloud-native config service** | All environment-specific values are injected at deploy time via environment variables or a cloud-managed config store; no code changes needed to move between environments. | ✅ Directly satisfies QA-7. ✅ Cloud-native (CON-6). ✅ Consistent with 12-factor app principles (CRN-4). |
-| B — Per-environment config files bundled in the artefact | Config files for dev/staging/prod are packaged inside the deployable. | ❌ Requires rebuild to change environment — violates QA-7. ❌ Risks leaking secrets (CRN-4). |
-| C — Hard-coded environment detection in code | Code reads a flag and selects config at runtime. | ❌ Violates QA-7. ❌ Technical debt (CRN-4). |
-
-**Chosen: Candidate A.** Externalised configuration is the only option that satisfies QA-7 without code changes and aligns with CON-6 and CRN-4.
-
----
-
-#### 4.3 Protocol Adapter Extension Point on the API Gateway (QA-6, CRN-4)
-
-| Candidate | Description | Trade-offs |
-|-----------|-------------|------------|
-| **A — Plug-in / adapter pattern on the API Gateway** | The API Gateway exposes an internal typed interface; new protocol adapters are added as separate modules that translate to that interface without touching core services. | ✅ Directly satisfies QA-6. ✅ Isolates protocol concerns (CRN-4). ✅ Adapter work is independently assignable (CRN-3). |
-| B — Add new protocol support directly inside each service | Each service grows a new protocol listener. | ❌ Violates QA-6. ❌ Duplicates protocol logic (CRN-4). |
-| C — Deploy a separate standalone gRPC gateway | A completely independent gateway for gRPC. | ❌ Duplicates routing and auth logic. ❌ Increases operational complexity (CRN-4). |
-
-**Chosen: Candidate A.** The adapter pattern on the API Gateway is the only design that satisfies QA-6 as stated. It also supports CRN-3 and CRN-4.
-
----
-
-#### 4.4 Testability / Test-Double Infrastructure (QA-9, CRN-4)
-
-| Candidate | Description | Trade-offs |
-|-----------|-------------|------------|
-| **A — Containerised stubs/mocks for all external systems + Contract Test Registry** | Each external dependency has a containerised stub. A Contract Test Registry holds versioned API contract files; stubs are validated against contracts before tests run. | ✅ Directly satisfies QA-9. ✅ Contract tests prevent stub fidelity drift (CRN-4). ✅ Runs in CI pipeline (CRN-5). ✅ Cloud-native containers (CON-6). |
-| B — Integration tests run against shared staging environment | Tests depend on live external systems in staging. | ❌ Violates QA-9. ❌ Flaky tests introduce technical debt (CRN-4). |
-| C — Unit tests only, no integration tests | No integration test layer. | ❌ Violates QA-9 explicitly. |
-
-**Chosen: Candidate A.** Containerised stubs with contract validation are the only approach that satisfies QA-9 and prevents long-term stub drift (CRN-4).
-
----
-
-#### 4.5 Work Allocation Strategy (CRN-3, CON-4)
-
-| Candidate | Description | Trade-offs |
-|-----------|-------------|------------|
-| **A — Service-aligned team ownership with shared Platform Team** | Each backend service is owned by a sub-team. A Platform Team owns CI/CD, API Gateway, and infrastructure. Frontend is a separate work stream. | ✅ Clear boundaries reduce coordination overhead (CRN-3). ✅ Parallel development accelerates MVP delivery (CON-4). ✅ Platform Team enforces standards (CRN-4). |
-| B — Feature teams cutting across all services | Teams organised around features, not services. | ❌ Increases merge conflicts and coordination cost. ❌ Risks inconsistent standards (CRN-4). |
-
-**Chosen: Candidate A.** Service-aligned ownership maps directly to the service decomposition from Iterations 1–2 and enables parallel delivery within the 6-month window (CON-4).
-
----
-
-### ADD Step 5 — Instantiated Elements, Responsibilities, and Interfaces
-
-#### 5.1 CI/CD Pipeline
-
-**Element:** `CI/CD Pipeline` — one pipeline definition per deployable unit, stored as code in the company Git repository (CON-3).
-
-| Stage | Responsibility |
-|-------|---------------|
-| `Build Stage` | Compile source, run unit tests, produce a versioned container image. Triggered on every push to a feature branch or main. |
-| `Static Analysis & Security Scan Stage` | Run linting, dependency vulnerability scanning, and code-quality gates. Supports CRN-4. |
-| `Integration Test Stage` | Validate stubs against Contract Test Registry; spin up containerised stubs for all external dependencies; run integration test suites; tear down stubs. Satisfies QA-9. |
-| `Publish Stage` | Push the verified container image to the cloud container registry. |
-| `Deploy Stage` | Read environment-specific configuration from the Environment Configuration Store; inject as environment variables; deploy container image to the target environment. Satisfies QA-7. Deploy the Observability Sidecar alongside each service container, with its configuration (metrics endpoint, sampling rate) injected from the Environment Configuration Store. |
-| `Smoke Test Stage` | Run a minimal set of post-deployment checks against the deployed environment. |
-
-**Promotion Gates:**
-
-| Promotion | Gate criteria |
-|-----------|--------------|
-| Dev → Staging | All integration tests pass; no critical security findings from the Scan Stage. |
-| Staging → Production | All smoke tests pass; manual approval by a designated release owner. |
-
-**Interface:** The pipeline is triggered by Git events (push, merge request) on the company Git platform (CON-3). It reads secrets and environment variables from the Environment Configuration Store at the Deploy Stage.
-
----
-
-#### 5.2 Environment Configuration Store
-
-**Element:** `Environment Configuration Store` — a cloud-managed key-value and secrets store (CON-6).
-
-| Responsibility |
-|----------------|
-| Hold all environment-specific configuration: service URLs, database connection strings, Kafka bootstrap addresses, cloud identity service endpoints, observability agent endpoints, feature flags. |
-| Expose configuration to services at startup via environment variables injected by the container orchestrator. |
-| Enforce access control so that only authorised pipeline stages and service identities can read secrets. |
-
-**Interface:** Services read configuration exclusively through environment variables at startup. No service contains hard-coded environment-specific values. Satisfies QA-7 and CON-6.
-
----
-
-#### 5.3 Protocol Adapter Plug-in on the API Gateway
-
-**Element:** `Protocol Adapter` — a separately deployable module that sits in front of the API Gateway's internal routing interface.
-
-| Sub-element | Responsibility |
-|-------------|---------------|
-| `REST Adapter` (existing) | Translates inbound HTTP/REST requests to `InternalRequest`; serialises `InternalResponse` to HTTP/REST. |
-| `gRPC Adapter` (new, example) | Translates inbound gRPC calls to `InternalRequest`; serialises `InternalResponse` to gRPC. Added without modifying any core service. |
-| `Internal Gateway Routing Interface` | The well-defined internal contract that all adapters must produce and that the gateway forwards to downstream services. |
-
-**IProtocolAdapter Interface:**
-
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `translate` | `translate(inboundRequest) → InternalRequest` | Converts the wire-protocol request into the canonical internal model. |
-| `serialize` | `serialize(InternalResponse) → outboundResponse` | Converts the canonical internal response back to the wire protocol. |
-
-**InternalRequest / InternalResponse Data Model:**
-
-| Field | Type | Present in | Description |
-|-------|------|-----------|-------------|
-| `serviceTarget` | string | InternalRequest | Identifies the downstream service to route to. |
-| `operation` | string | InternalRequest | The logical operation name (e.g., `queryPrice`, `modifyPrice`). |
-| `payload` | bytes / JSON | Both | The request or response body. |
-| `authToken` | string | InternalRequest | Bearer token forwarded from the caller for downstream auth checks. |
-| `correlationId` | UUID | Both | End-to-end tracing identifier. |
-| `statusCode` | int | InternalResponse | Canonical status (mirrors HTTP semantics). |
-| `errorDetail` | string | InternalResponse | Human-readable error description; empty on success. |
-
-The API Gateway core depends only on `InternalRequest` / `InternalResponse`; it has no knowledge of the wire protocol. Satisfies QA-6 and CRN-4.
-
----
-
-#### 5.4 Test-Double Infrastructure
-
-**Element:** `Test-Double Infrastructure` — a set of containerised stubs and a Contract Test Registry used exclusively in the CI Integration Test Stage.
-
-| Sub-element | Replaces | Responsibility |
-|-------------|----------|---------------|
-| `Identity Service Stub` | Cloud Identity Service (CON-2) | Returns pre-configured authentication/authorisation responses matching the contract. |
-| `Channel Management Stub` | Channel Management System (HPS-2) | Accepts price-push calls and records them for assertion. |
-| `Kafka Container` | Production Kafka cluster | Runs a real Kafka broker in a container; full fidelity, no stub needed. |
-| `Database Container` | Production managed database | Runs the same database engine in a container; schema migrations applied before tests. |
-| `External Query API Stub` | External systems querying prices (HPS-3) | Simulates external query calls for integration scenarios. |
-| `Contract Test Registry` | — | Stores versioned API contract files (OpenAPI specs for REST stubs, Protobuf schemas for gRPC stubs) in the Git repository. The Integration Test Stage validates each stub against its contract file before running service tests, preventing stub fidelity drift. |
-
-**Interface:** Each stub exposes the same API contract as the real external system. Services under test are configured via environment variables (from the Environment Configuration Store) to point to stub endpoints during the Integration Test Stage. Satisfies QA-9 and CRN-4.
-
----
-
-#### 5.5 Work Allocation Map
-
-| Sub-team | Owned elements | MVP deliverables (≤ 2 months) | Post-MVP deliverables |
-|----------|---------------|------------------------------|-----------------------|
-| **Platform Team** | CI/CD Pipeline, Environment Configuration Store, API Gateway core + adapter interface, container orchestration, Contract Test Registry | Pipeline for MVP services; dev and staging environments; base container images | Production environment; promotion gates; observability integration |
-| **Query Team** | Price Query Service, gRPC Adapter (QA-6), External Query API Stub | REST price query endpoint (HPS-3); query integration tests | gRPC Adapter (QA-6) |
-| **Pricing Team** | Price Management Service, Kafka producer/consumer logic, Channel Management integration, Channel Management Stub | Modify prices workflow (HPS-2); price publication; reliability tests | Full publication monitoring (QA-8) |
-| **Admin Team** | Hotel & Rate Management Service, User Identity integration, Frontend (Angular SPA), Identity Service Stub | Login (HPS-1); minimal hotel/rate query support | Hotel management (HPS-4); rate management (HPS-5); user management (HPS-6) |
-
-**MVP Scope (2-month target — CON-4):** The MVP comprises Login (HPS-1), Query Prices (HPS-3), and a minimal Modify Prices flow (HPS-2). Admin functions (HPS-4, HPS-5, HPS-6) and the gRPC Adapter (QA-6) are deferred to the post-MVP phase. All four sub-teams work in parallel from day one; the Platform Team unblocks the others by delivering the pipeline and dev environment in the first two weeks.
-
----
-
-### ADD Step 7 — Self-Reflection
-
-### Iteration 4 — ADD Step 7: Self-Reflection
-
----
-
-#### Driver-by-Driver Analysis
-
-| Driver | One-line restatement | Verdict | Justification |
-|--------|---------------------|---------|---------------|
-| **CRN-3** | Allocate work across development team members. | **SATISFIED** | Step 5.5 defines four named sub-teams (Platform, Query, Pricing, Admin), each with explicitly owned elements and key deliverables. Boundaries map directly to the service decomposition from Iterations 1–2, enabling parallel work streams. |
-| **CRN-4** | Avoid introducing technical debt. | **SATISFIED** | The adapter pattern (5.3) prevents protocol coupling; externalised config (5.2) follows 12-factor principles; pipeline-as-code (5.1) versions infrastructure alongside code; containerised stubs (5.4) use contract-test discipline to maintain stub fidelity. Each design choice was explicitly evaluated against the "no hidden coupling / no fragile infrastructure" criterion. |
-| **CRN-5** | Establish a continuous deployment infrastructure. | **SATISFIED** | Step 5.1 instantiates a full six-stage CI/CD pipeline (Build → Scan → Integration Test → Publish → Deploy → Smoke Test) stored as code in the company Git platform. View 1 renders the pipeline flow end-to-end. |
-| **QA-6** | Adding a non-REST query endpoint must not require modifications to core components. | **SATISFIED** | Step 5.3 introduces the `IProtocolAdapter` interface and the `Internal Gateway Routing Interface`. The API Gateway core depends only on `InternalRequest`/`InternalResponse`; a new adapter (e.g., gRPC) is added as a separate module without touching any core service. The gRPC Adapter is assigned to the Query Team (5.5). |
-| **QA-7** | Migrating between non-production environments requires no code modifications. | **SATISFIED** | Step 5.2 establishes the Environment Configuration Store; all environment-specific values are injected at deploy time via environment variables. No service contains hard-coded environment-specific values. The Deploy Stage in the pipeline reads from this store (5.1). View 1 shows the config injection path. |
-| **QA-9** | 100% integration testing independent of external systems. | **SATISFIED** | Step 5.4 defines five test-double elements covering every external dependency identified in the prior iterations: Identity Service Stub, Channel Management Stub, Kafka Container, Database Container, and External Query API Stub. These are spun up in the Integration Test Stage of the pipeline (5.1). Services are pointed to stubs via environment variables (5.2), so no code changes are needed to switch. |
-| **CON-3** | Code hosted on the company's proprietary Git platform. | **SATISFIED** | Step 5.1 explicitly states that pipeline definitions are stored in the company Git repository and that the pipeline is triggered by Git events on the company Git platform. View 1 shows the Git platform as the pipeline trigger. |
-| **CON-4** | Initial delivery within 6 months; MVP within 2 months. | **PARTIALLY SATISFIED** | The work allocation map (5.5) enables parallel delivery across four sub-teams, which directly supports the timeline. However, the draft does not define an explicit MVP scope (which subset of services/features constitutes the 2-month MVP) or a phased delivery roadmap. The architectural structures are in place to support the timeline, but the delivery plan itself is not articulated. |
-| **CON-6** | Prefer a cloud-native approach. | **SATISFIED** | The Environment Configuration Store is a cloud-managed key-value/secrets service (5.2); container images are stored in a cloud container registry (View 1); the pipeline deploys to cloud-hosted environments; the Test-Double Infrastructure uses container orchestration. All choices explicitly cite CON-6 in their rationale. |
-
----
-
-#### Summary Verdict Table
-
-| Driver | Verdict |
-|--------|---------|
-| CRN-3 | ✅ SATISFIED |
-| CRN-4 | ✅ SATISFIED |
-| CRN-5 | ✅ SATISFIED |
-| QA-6  | ✅ SATISFIED |
-| QA-7  | ✅ SATISFIED |
-| QA-9  | ✅ SATISFIED |
-| CON-3 | ✅ SATISFIED |
-| CON-4 | ⚠️ PARTIALLY SATISFIED |
-| CON-6 | ✅ SATISFIED |
+One minor gap: the draft does not specify **who** (which role) has access to the monitoring service or how access is controlled. This is a secondary concern and does not affect the functional satisfaction of QA-8.
 
 ---
 
 #### Residual Issues
 
-##### R1 — MVP scope not defined (CON-4)
-The draft establishes the structural conditions for fast delivery (parallel sub-teams, pipeline, environment config) but does not identify which functional subset constitutes the 2-month MVP. Without this, the team cannot prioritise work or demonstrate to stakeholders on schedule.
-
-##### R2 — Promotion gates between environments not specified (CRN-5, QA-7)
-View 1 shows Dev → Staging → Prod promotion arrows but the draft does not define the criteria or approval gates that trigger promotion (e.g., all smoke tests green, manual approval for prod). This is a gap in the CI/CD pipeline specification that could introduce fragility (CRN-4).
-
-##### R3 — Contract-test mechanism for stubs not detailed (QA-9, CRN-4)
-Step 5.4 mentions "contract tests" as the mitigation for stub fidelity drift, but does not specify how contracts are defined, stored, or enforced. If stubs diverge from real external APIs, integration tests lose validity — a form of technical debt (CRN-4).
-
-##### R4 — IProtocolAdapter interface not formally specified (QA-6, CRN-4)
-Step 5.3 names the interface and its two methods but does not define the `InternalRequest`/`InternalResponse` data model. Without a formal schema, different adapter implementations may interpret the contract differently, creating hidden coupling (CRN-4).
-
-##### R5 — View 2 (Protocol Adapter) and View 3 (Work Allocation) were cut off in the draft
-The draft's Mermaid View 1 was rendered but Views 2 and 3 (referenced in the outline) were not completed. These views are needed to fully communicate the adapter plug-in structure (QA-6) and team ownership boundaries (CRN-3).
-
-##### R6 — Observability sidecar carried forward from Iteration 3 not integrated into pipeline (QA-8)
-The draft mentions the observability sidecar/agent in Step 3 but does not show how it is deployed through the pipeline or configured per environment. QA-8 remains only partially addressed across the full design round.
+| # | Issue | Affected Driver(s) | Suggested Resolution |
+|---|-------|--------------------|----------------------|
+| R-1 | **Price Read Store availability not specified.** The draft does not state whether the Price Read Store is deployed with multi-AZ replication, read replicas, or any failover mechanism. A single-instance store is a SPOF that prevents meeting the 99.9% SLA. | QA-3, QA-4 | In Iteration 4 (or by revising this iteration), specify that the Price Read Store is deployed as a managed, multi-AZ database instance (e.g., RDS Multi-AZ or equivalent), consistent with CON-6. |
+| R-2 | **Redis Cache availability and fallback not specified.** The draft does not address Redis cluster/sentinel configuration or what happens when Redis is unavailable. A Redis outage would both break the 99.9% SLA (QA-3) and cause latency to spike beyond 20% degradation (QA-4). | QA-3, QA-4 | Specify Redis in cluster mode (or with a replica) and add an explicit fallback: if Redis is unreachable, the Query API reads directly from the Price Read Store (degraded but functional). |
+| R-3 | **No capacity model or latency budget.** The claim that the system can handle 1 M queries/day with ≤ 20% latency degradation is asserted but not supported by any sizing estimate or latency budget. | QA-4 | Provide a back-of-envelope capacity calculation (e.g., 1 M queries/day ≈ ~12 queries/second average, with peak multiplier) to validate that the chosen Redis + auto-scaling design is sufficient. This is a design-time validation activity, not a new architectural element. |
+| R-4 | **Outbox Relay is a new SPOF on the publication path.** The draft introduces the Outbox Relay as a single component. If it crashes and is slow to restart, price events will not be published to Kafka, violating QA-2 and potentially QA-3 (if the query path depends on fresh prices). | QA-2, QA-3 | Specify that the Outbox Relay is deployed with at least two instances (active-active or active-passive with leader election), or that the cloud deployment platform (CON-6) ensures rapid restart (e.g., Kubernetes liveness probe with restart policy). |
+| R-5 | **Monitoring access control not addressed.** The draft does not specify who can access the Monitoring & Observability Service or how access is secured. | QA-8, QA-5 (secondary) | Address in Iteration 4 (Development and Operations), where operational concerns are in scope. |
+| R-6 | **Dead-letter topic operational process not defined.** DD-3.8 introduces a dead-letter topic for exhausted retries but does not define the operational process for reprocessing or alerting. Without this, events in the dead-letter topic may go unnoticed, undermining QA-2. | QA-2, QA-8 | Define an alert (via the Monitoring & Observability Service) that fires when any message lands in the dead-letter topic, and document the manual reprocessing procedure. This is partly an operational concern for Iteration 4. |
 
 ---
 
 #### Concrete Revisions to the Draft
 
-##### Revision 1 — Add MVP scope statement (addresses R1)
-Add a paragraph in Step 5.5 (Work Allocation) that identifies the MVP deliverable: the Login (HPS-1), Query Prices (HPS-3), and a minimal Modify Prices (HPS-2) flow, with the Admin functions (HPS-4, HPS-5, HPS-6) deferred to the post-MVP phase. This directly addresses CON-4's 2-month constraint.
+##### Revision 1 — Address R-1: Specify Price Read Store high-availability configuration
 
-##### Revision 2 — Define promotion gates in the pipeline (addresses R2)
-Extend Step 5.1 with a table of promotion criteria:
+**In Step 5 (Elements table), revise the Price Read Store row to read:**
 
-| Promotion | Gate |
-|-----------|------|
-| Dev → Staging | All integration tests pass; no critical security findings. |
-| Staging → Prod | All smoke tests pass; manual approval by a designated release owner. |
+> **Price Read Store** — Deployed as a **managed, multi-AZ relational or document database** (consistent with CON-6). The primary instance has a synchronous standby in a second availability zone; automatic failover is handled by the cloud provider. This eliminates the Price Read Store as a SPOF on the query path.
 
-Update View 1 to show gate symbols on the promotion arrows.
+**Add DD-3.9:**
+> Deploy the Price Read Store as a **multi-AZ managed database** with automatic failover. The cloud provider manages promotion of the standby on primary failure, with a failover time typically < 60 s, which is compatible with the 99.9% SLA (which allows ~8.7 hours downtime/year, or ~43 minutes/month). *Drivers: QA-3, CON-6.*
 
-##### Revision 3 — Specify contract-test mechanism (addresses R3)
-Add a sub-element `Contract Test Registry` to Step 5.4: a versioned set of API contract files (e.g., OpenAPI specs for REST stubs, Protobuf schemas for gRPC stubs) stored in the Git repository. The Integration Test Stage validates each stub against its contract file before running service tests.
+---
 
-##### Revision 4 — Formally define InternalRequest/InternalResponse schema (addresses R4)
-Add a data-model table to Step 5.3 defining the fields of `InternalRequest` (service target, operation, payload, auth token, correlation ID) and `InternalResponse` (status code, payload, correlation ID, error detail). This makes the adapter contract unambiguous.
+##### Revision 2 — Address R-2: Specify Redis availability and fallback
 
-##### Revision 5 — Complete Views 2 and 3 (addresses R5)
+**In Step 5 (Elements table), revise the Redis Cache row to read:**
 
-**View 2 — Protocol Adapter Structure** (PlantUML component diagram showing `IProtocolAdapter`, `REST Adapter`, `gRPC Adapter`, `Internal Gateway Routing Interface`, and downstream services).
+> **Redis Cache** — Deployed in **cluster mode** (or with at least one replica and Redis Sentinel for failover), consistent with CON-6 managed Redis offerings. The Query API implements a **cache-bypass fallback**: if Redis is unreachable, the Query API reads directly from the Price Read Store and logs a degraded-mode metric.
 
-**View 3 — Team Ownership Map** (Mermaid diagram mapping sub-teams to owned components).
+**Add DD-3.10:**
+> Deploy Redis in **cluster/replica mode** with automatic failover. The Query API must treat Redis as a **best-effort accelerator**, not a hard dependency: on Redis connection failure, fall back to the Price Read Store. This prevents a Redis outage from causing a full query-path outage (QA-3) and bounds the latency impact (QA-4). *Drivers: QA-3, QA-4, CON-6.*
 
-##### Revision 6 — Integrate observability deployment into the pipeline (addresses R6)
-Add a note in Step 5.1 Deploy Stage specifying that the observability sidecar/agent is deployed alongside each service container as part of the same deployment unit, with its configuration (metrics endpoint, sampling rate) injected from the Environment Configuration Store.
+---
+
+##### Revision 3 — Address R-4: Specify Outbox Relay deployment for resilience
+
+**In Step 5 (Elements table), revise the Outbox Relay row to add:**
+
+> The Outbox Relay is deployed with **at least two instances** managed by the cloud platform's container orchestration (CON-6). Instances use a **leader-election mechanism** (or row-level locking on the outbox table) to prevent duplicate publishing while ensuring that a relay instance failure does not halt publication.
+
+**Add DD-3.11:**
+> Deploy the Outbox Relay with **redundant instances and leader election** (or DB-level row locking to prevent duplicate processing). This ensures the relay is not a SPOF on the publication path. *Drivers: QA-2, QA-3, CRN-4.*
+
+---
+
+##### Summary
+
+Three concrete revisions are needed. Residual issues R-3, R-5, and R-6 do not require revisions to the current draft's architectural decisions but should be carried forward: R-3 as a design-time validation task, R-5 and R-6 as topics for Iteration 4 (Development and Operations).
+
+---
+
+## Iteration 4 — Addressing Development and Operations
+
+_revise turn 12 @ 2026-06-09T04:42:35.094336Z_  
+_reflect turn 11 @ 2026-06-09T04:39:48.193841Z_
+
+### ADD Steps 2..6 (revised design)
+
+### ADD Step 2 — Iteration Goal & Selected Drivers
+
+**Iteration Goal:** Establish the development workflow, deployment pipeline, environment management, and testability structures that allow the team to build, verify, and operate the HPS reliably across non-production and production environments without code changes, while keeping the architecture open to future protocol additions and free of technical debt.
+
+**Drivers in scope:**
+
+| Driver | Statement (from prior knowledge) |
+|--------|----------------------------------|
+| CRN-3 | Allocate work across the development team members. |
+| CRN-4 | Avoid introducing technical debt. |
+| CRN-5 | Establish a continuous deployment infrastructure. |
+| QA-6  | Add a new price-query endpoint using a protocol other than REST without modifying core components. |
+| QA-7  | Migrate the application between non-production environments with no code modifications. |
+| QA-9  | Support 100% integration testing independently of external systems. |
+| CON-3 | Code must be hosted on the proprietary Git platform already used by the company. |
+| CON-4 | Initial version within 6 months; MVP within 2 months. |
+| CON-6 | Prefer a cloud-native approach. |
+
+---
+
+### ADD Step 3 — Element(s) to Refine
+
+The elements refined in this iteration are the **supporting structures around the components identified in Iterations 1–3**:
+
+1. **All deployable service components** (API Gateway, Pricing Service, Price Publication Service, Query Service, Hotel/Rate/User Management Services, Angular Frontend) — refined to define how they are packaged, configured, and deployed across environments.
+2. **The Query Service** — refined further to introduce the protocol-adapter structure required by QA-6.
+3. **The CI/CD pipeline** — introduced as a new structural element to satisfy CRN-5, CON-3, CON-4, and QA-7.
+4. **Test infrastructure** — introduced as a new structural element to satisfy QA-9.
+5. **Team module boundaries** — refined to support CRN-3 work allocation.
+
+---
+
+### ADD Step 4 — Candidate Design Concepts and Chosen Ones with Rationale
+
+#### 4.1 Deployment & Environment Portability (QA-7, CON-6, CRN-4)
+
+| Candidate | Description | Trade-offs |
+|-----------|-------------|------------|
+| **Container-per-service with environment-injected configuration** | Each service is packaged as a Docker image; environment-specific values (DB URLs, Kafka brokers, external API endpoints) are injected via environment variables or a cloud-native config service at runtime. The same image is promoted through dev → staging → production. | ✅ No code changes between environments. ✅ Cloud-native (CON-6). ✅ Aligns with team's existing Java/Kafka knowledge (CRN-2). ⚠️ Requires disciplined secret management — addressed by DD-4.12. |
+| VM-per-service with config files baked in | Config files are embedded in the artifact per environment. | ❌ Requires code/artifact changes per environment — violates QA-7. ❌ Not cloud-native. |
+| Serverless functions | Each endpoint is a function. | ❌ Kafka-based publication (CRN-2) and stateful pricing logic are poor fits. |
+
+**Chosen:** Container-per-service with environment-injected configuration, orchestrated by Kubernetes. Secrets are managed via the cloud provider's secret manager (CON-2, CON-6). Configuration is separated from code (CRN-4). Kubernetes manifests are managed via Kustomize overlays (DD-4.11).
+
+---
+
+#### 4.2 CI/CD Pipeline (CRN-5, CON-3, CON-4)
+
+| Candidate | Description | Trade-offs |
+|-----------|-------------|------------|
+| **Pipeline-as-code in the company Git platform** | CI/CD pipeline definitions (build, test, containerize, deploy) are stored as code in the same Git repository used by the project (CON-3). Each merge to a protected branch triggers the pipeline automatically. | ✅ Traceable, version-controlled pipeline. ✅ Uses existing Git platform (CON-3). ✅ Supports MVP in 2 months via fast feedback (CON-4). |
+| External CI tool with manual triggers | A separate CI server is configured manually. | ❌ Not version-controlled. ❌ Slower feedback. ❌ Adds operational overhead. |
+
+**Chosen:** Pipeline-as-code stored in the company Git platform (CON-3). The pipeline has five stages: **Build → Unit-Test → Integration-Test → Deploy → Deploy Observability Config**. Deployment to production requires a manual approval gate restricted to the Platform/Integration Team lead (DD-4.12, CRN-4). The branching strategy is trunk-based development with short-lived feature branches, enabling the MVP to be demonstrated within 2 months (CON-4).
+
+---
+
+#### 4.3 Protocol-Adapter Structure for Query Service (QA-6, CON-5, CRN-4)
+
+| Candidate | Description | Trade-offs |
+|-----------|-------------|------------|
+| **Ports-and-Adapters (Hexagonal) pattern on the Query Service** | The Query Service exposes a technology-neutral internal port (interface). Each protocol (REST today, gRPC tomorrow) is an adapter that translates the protocol into calls on that port. Adding gRPC requires only a new adapter module — no changes to the core pricing query logic. | ✅ Directly satisfies QA-6. ✅ Prevents technical debt from protocol coupling (CRN-4). ✅ Consistent with CON-5 (REST now, other protocols later). |
+| Single REST controller with protocol translation middleware | A middleware layer converts gRPC/other calls to REST before reaching the service. | ❌ Adds latency. ❌ Core service still implicitly REST-shaped — violates QA-6 intent. |
+| Separate microservice per protocol | Each protocol gets its own service. | ❌ Duplicates business logic. ❌ Increases operational complexity. ❌ Technical debt (CRN-4). |
+
+**Chosen:** Ports-and-Adapters on the Query Service. The `QueryPort` interface is the stable internal contract. `RestQueryAdapter` and (future) `GrpcQueryAdapter` are modules within the **same deployable Query Service container**, exposed on different ports. Adding the gRPC adapter requires no new Kubernetes Deployment object and zero changes to `QueryCore`. The API Gateway routes to the appropriate adapter endpoint.
+
+---
+
+#### 4.4 Testability / Test Infrastructure (QA-9, CRN-4)
+
+| Candidate | Description | Trade-offs |
+|-----------|-------------|------------|
+| **Test doubles (stubs/mocks) + embedded infrastructure + contract tests** | External systems (channel management REST API, cloud identity service) are replaced by configurable stubs in the integration-test environment. Kafka and PostgreSQL are run as containerized instances via Testcontainers. Stub contracts are validated against real external API schemas using consumer-driven contract tests (Pact). | ✅ 100% integration testing independent of external systems (QA-9). ✅ No external network dependencies in CI. ✅ Stub drift is detected automatically (R-3 closed). ✅ Aligns with Java/Kafka knowledge (CRN-2). |
+| Contract tests only (no stubs) | Only consumer-driven contract tests are used; real external systems are called. | ❌ Cannot guarantee independence from external systems (violates QA-9). |
+| Shared staging environment for all integration tests | All tests run against a shared staging environment. | ❌ Flaky tests due to shared state. ❌ Cannot run in isolation. |
+
+**Chosen:** Stubs for external REST APIs (channel management, identity service) + Testcontainers for Kafka and PostgreSQL + Pact consumer-driven contract tests to keep stubs in sync with real external API schemas. A stub version mismatch fails the Integration-Test stage (DD-4.10).
+
+---
+
+#### 4.5 Work Allocation (CRN-3, CON-4)
+
+**Chosen approach:** Module ownership aligned to bounded contexts identified in Iterations 1–3. Each team sub-group owns one or more services end-to-end (frontend through deployment). This is enforced by repository structure (separate directories per service) and protected branches in the Git platform (CON-3). The API Gateway, shared libraries (`QueryPort` interface, event schemas), Kubernetes manifests, and CI/CD pipeline are owned by the Platform/Integration Team to prevent divergence (CRN-4). The MVP scope is defined as the subset of services supporting **HPS-1 (Login)**, **HPS-2 (Modify prices)**, and **HPS-3 (Query prices)**, allowing all teams to focus initial effort on those bounded contexts to meet the 2-month milestone (CON-4).
+
+---
+
+### ADD Step 5 — Instantiated Elements, Responsibilities, and Interfaces
+
+#### 5.1 New and Refined Architectural Elements
+
+| Element | Type | Responsibility |
+|---------|------|----------------|
+| `RestQueryAdapter` | Service module (adapter) | Exposes the REST price-query endpoint on port 8080; translates HTTP requests into calls on `QueryPort`. |
+| `GrpcQueryAdapter` *(future)* | Service module (adapter) | Exposes a gRPC price-query endpoint on port 9090 within the same Query Service container; translates gRPC calls into calls on `QueryPort`. Adding this module requires no changes to `QueryCore` and no new Kubernetes Deployment. |
+| `QueryCore` | Service module (port + logic) | Implements `QueryPort`; contains all pricing query business logic; has no dependency on any transport protocol. |
+| `QueryPort` | Java interface | Stable internal contract: `PriceResult queryPrice(HotelId hotelId, LocalDate date, RateId rateId)`. |
+| `CI/CD Pipeline` | Infrastructure element | Five stages: Build → Unit-Test → Integration-Test → Deploy → Deploy Observability Config. Defined as pipeline-as-code in the Git repository. Production deployment requires manual approval by the Platform/Integration Team lead. |
+| `Environment Config Store` | Infrastructure element | Cloud provider secret/config manager; holds environment-specific values (DB URLs, Kafka broker addresses, external API endpoints, credentials). Injected into containers at startup via Kubernetes Secrets and ConfigMaps. Secrets are scoped per environment and per pipeline stage; Build and Test stages have no access to production secrets. |
+| `Kustomize Overlay Set` | Infrastructure element | `base/` layer contains environment-agnostic Kubernetes manifests; `overlays/dev`, `overlays/staging`, `overlays/prod` inject environment-specific values. This is the sole mechanism for environment differentiation, mechanically enforcing QA-7. |
+| `Stub: Channel Management API` | Test infrastructure | HTTP stub server simulating the channel management REST API; used in integration tests. Contract validated against real API schema via Pact. |
+| `Stub: Identity Service` | Test infrastructure | HTTP stub server simulating the cloud identity service; used in integration tests. Contract validated against real API schema via Pact. |
+| `Pact Contract Tests` | Test infrastructure | Consumer-driven contract tests that validate stub fidelity against real external API schemas. A version mismatch fails the Integration-Test pipeline stage. |
+| `Testcontainers Runtime` | Test infrastructure | Manages containerized Kafka and PostgreSQL instances for integration tests; started and torn down per test suite. |
+| `Container Registry` | Infrastructure element | Stores versioned Docker images for all services; images are tagged by commit SHA and are immutable. Images are signed at push time and verified at pull time by the Kubernetes cluster. |
+| `Kubernetes Cluster (per env)` | Infrastructure element | Orchestrates containers in dev, staging, and production environments; environment config is injected via Kubernetes Secrets and ConfigMaps sourced from the cloud config store. |
+| `Observability Config Deployment` | Pipeline step / infrastructure element | Deploys monitoring agent configuration (metric exporters, log shippers established in Iteration 3) alongside each service deployment as part of pipeline Stage 5, ensuring QA-8 is not broken by environment promotion. |
+
+#### 5.2 Team Module Ownership and MVP Scope
+
+| Team | Owned Elements | MVP Priority |
+|------|----------------|--------------|
+| Frontend Team | `angular-frontend/`, `query-service/adapters/rest/` | ✅ HPS-1, HPS-3 |
+| Pricing Team | `pricing-service/`, `price-publication-service/`, `query-service/core/`, `shared-libs/query-port/` | ✅ HPS-2, HPS-3 |
+| Management Team | `hotel-management-service/`, `rate-management-service/`, `user-management-service/` | ⚠️ Post-MVP (HPS-4, HPS-5, HPS-6) |
+| Platform/Integration Team | `api-gateway/`, `infra/kubernetes/base/`, `infra/kubernetes/overlays/`, `infra/pipeline/`, `shared-libs/event-schemas/`, `QueryPort` interface governance | ✅ All MVP services |
+
+#### 5.3 Interfaces
+
+| Interface | Between | Contract |
+|-----------|---------|----------|
+| `QueryPort` | `RestQueryAdapter` / `GrpcQueryAdapter` → `QueryCore` | Java interface: `PriceResult queryPrice(HotelId hotelId, LocalDate date, RateId rateId)` |
+| Pipeline trigger | Git platform → CI/CD Pipeline | Push/merge event on protected branch triggers pipeline run (CON-3) |
+| Config injection | Environment Config Store → Kubernetes Pod | Environment variables injected at pod startup via Kubernetes Secrets/ConfigMaps; no config in container image |
+| Kustomize overlay application | `infra/kubernetes/overlays/<env>` → Kubernetes Cluster | `kubectl apply -k overlays/<env>` applies the environment-specific manifest set |
+| Stub HTTP interface | Integration tests → `Stub: Channel Management API` | REST API matching the real channel management contract; version pinned and validated by Pact |
+| Stub HTTP interface | Integration tests → `Stub: Identity Service` | REST API matching the real identity service contract; version pinned and validated by Pact |
+| Pact contract verification | `Pact Contract Tests` → real external API schemas | Consumer-driven contract; mismatch fails the Integration-Test stage |
+| Container promotion | CI/CD Pipeline → Container Registry → Kubernetes Cluster | Immutable commit-SHA-tagged image promoted across environments; no rebuild; image signature verified at pull |
+| Production approval gate | Platform/Integration Team lead → CI/CD Pipeline | Manual approval action in the Git platform's pipeline UI; gated by Git platform RBAC |
+| Observability config deployment | Pipeline Stage 5 → Kubernetes Cluster | Applies monitoring agent ConfigMaps/DaemonSet specs alongside service deployment manifests |
+
+---
+
+### ADD Step 6 — Views and Design Decisions
+
+#### View 1 — CI/CD Pipeline and Environment Flow
+
+```mermaid
+flowchart LR
+    subgraph Git["Company Git Platform (CON-3)"]
+        direction TB
+        Repo["Source Repository\n(pipeline-as-code included)"]
+    end
+
+    subgraph Pipeline["CI/CD Pipeline (CRN-5)"]
+        direction LR
+        B["1 · Build\n(compile + package)"]
+        U["2 · Unit Test"]
+        I["3 · Integration Test\n(stubs + Pact + Testcontainers)"]
+        D_dev["4a · Deploy → Dev"]
+        D_stg["4b · Deploy → Staging\n(auto, on main branch)"]
+        D_prd["4c · Deploy → Production\n(manual approval gate —\nPlatform Lead only)"]
+        O["5 · Deploy\nObservability Config"]
+
+        B --> U --> I --> D_dev --> D_stg --> D_prd --> O
+    end
+
+    subgraph Registry["Container Registry"]
+        Img["Immutable Image\n(commit-SHA tag,\nimage-signed)"]
+    end
+
+    subgraph Envs["Cloud Environments (CON-6)"]
+        Dev["Dev Cluster\n(Kubernetes)"]
+        Stg["Staging Cluster\n(Kubernetes)"]
+        Prd["Production Cluster\n(Kubernetes)"]
+    end
+
+    subgraph ConfigStore["Environment Config Store\n(Cloud Secret/Config Manager)"]
+        CfgDev["Dev Config\n(scoped: dev only)"]
+        CfgStg["Staging Config\n(scoped: staging only)"]
+        CfgPrd["Prod Config\n(scoped: prod only,\nno access from Build/Test stages)"]
+    end
+
+    Repo -->|"push / merge triggers"| B
+    I -->|"push signed image"| Img
+    Img -->|"pull + verify signature"| Dev
+    Img -->|"pull + verify signature"| Stg
+    Img -->|"pull + verify signature"| Prd
+    CfgDev --> Dev
+    CfgStg --> Stg
+    CfgPrd --> Prd
+```
+
+---
+
+#### View 2 — Query Service Ports-and-Adapters Structure (QA-6)
+
+```mermaid
+classDiagram
+    class QueryPort {
+        <<interface>>
+        +queryPrice(hotelId: HotelId, date: LocalDate, rateId: RateId) PriceResult
+    }
+
+    class QueryCore {
+        +queryPrice(hotelId: HotelId, date: LocalDate, rateId: RateId) PriceResult
+        -priceRepository: PriceRepository
+    }
+
+    class RestQueryAdapter {
+        +GET /prices HTTP endpoint
+        +port 8080
+        -port: QueryPort
+    }
+
+    class GrpcQueryAdapter {
+        <<future>>
+        +QueryPrice RPC
+        +port 9090
+        -port: QueryPort
+    }
+
+    class PriceRepository {
+        <<interface>>
+        +findPrice(hotelId: HotelId, date: LocalDate, rateId: RateId) PriceResult
+    }
+
+    class PriceRepositoryImpl {
+        +findPrice(hotelId: HotelId, date: LocalDate, rateId: RateId) PriceResult
+    }
+
+    note for GrpcQueryAdapter "Same deployable container as RestQueryAdapter.\nAdding this adapter requires zero changes to QueryCore\nand no new Kubernetes Deployment object."
+
+    QueryPort <|.. QueryCore : implements
+    RestQueryAdapter --> QueryPort : uses
+    GrpcQueryAdapter --> QueryPort : uses
+    QueryCore --> PriceRepository : uses
+    PriceRepository <|.. PriceRepositoryImpl : implements
+```
+
+---
+
+#### View 3 — Integration Test Infrastructure (QA-9)
+
+```mermaid
+flowchart TB
+    subgraph CI["CI Pipeline — Integration-Test Stage"]
+        direction TB
+
+        subgraph SUT["System Under Test"]
+            PS["Pricing Service"]
+            PPS["Price Publication Service"]
+            QS["Query Service\n(QueryCore + RestQueryAdapter)"]
+            HMS["Hotel Mgmt Service"]
+        end
+
+        subgraph TestInfra["Test Infrastructure (Testcontainers)"]
+            KafkaTC["Kafka\n(containerized)"]
+            DBTC["PostgreSQL\n(containerized)"]
+        end
+
+        subgraph Stubs["External System Stubs"]
+            StubCM["Stub: Channel\nManagement API\n(Pact-validated)"]
+            StubIS["Stub: Identity\nService\n(Pact-validated)"]
+        end
+
+        subgraph Pact["Contract Validation"]
+            PactTests["Pact Consumer-Driven\nContract Tests\n(mismatch fails stage)"]
+        end
+
+        TestSuite["Integration Test Suite\n(JUnit + REST-assured)"]
+    end
+
+    TestSuite -->|"HTTP calls"| QS
+    TestSuite -->|"HTTP calls"| PS
+    TestSuite -->|"HTTP calls"| HMS
+    PS -->|"publish events"| KafkaTC
+    PPS -->|"consume events"| KafkaTC
+    PPS -->|"push prices"| StubCM
+    PS -->|"read/write"| DBTC
+    QS -->|"read"| DBTC
+    HMS -->|"read/write"| DBTC
+    TestSuite -->|"verify stub calls"| StubCM
+    StubIS -->|"token validation responses"| PS
+    StubIS -->|"token validation responses"| QS
+    PactTests -->|"validates contract of"| StubCM
+    PactTests -->|"validates contract of"| StubIS
+```
+
+---
+
+#### View 4 — Module Ownership and Repository Structure (CRN-3, CON-3)
+
+```mermaid
+flowchart TB
+    subgraph GitRepo["Company Git Repository (CON-3)"]
+        direction TB
+
+        subgraph FrontendTeam["Frontend Team — MVP: HPS-1, HPS-3"]
+            FE["angular-frontend/"]
+            RQA["query-service/adapters/rest/"]
+        end
+
+        subgraph PricingTeam["Pricing Team — MVP: HPS-2, HPS-3"]
+            PricingSvc["pricing-service/"]
+            PubSvc["price-publication-service/"]
+            QCore["query-service/core/"]
+            QPort["shared-libs/query-port/"]
+        end
+
+        subgraph MgmtTeam["Management Team — Post-MVP: HPS-4, HPS-5, HPS-6"]
+            HotelSvc["hotel-management-service/"]
+            RateSvc["rate-management-service/"]
+            UserSvc["user-management-service/"]
+        end
+
+        subgraph PlatformTeam["Platform / Integration Team — All MVP Services"]
+            GW["api-gateway/"]
+            K8sBase["infra/kubernetes/base/"]
+            K8sOverlays["infra/kubernetes/overlays/\n  dev/  staging/  prod/"]
+            CICD["infra/pipeline/"]
+            Schemas["shared-libs/event-schemas/"]
+        end
+    end
+```
+
+---
+
+#### View 5 — Kustomize Overlay Structure (QA-7, CON-6)
+
+```mermaid
+flowchart TB
+    subgraph KustomizeTree["Kustomize Manifest Tree (infra/kubernetes/)"]
+        direction TB
+        Base["base/\n(environment-agnostic manifests:\nDeployments, Services, ConfigMap templates)"]
+
+        OverlayDev["overlays/dev/\nkustomization.yaml\n— image tag: commit-SHA\n— replicas: 1\n— configMapGenerator: dev values"]
+        OverlayStg["overlays/staging/\nkustomization.yaml\n— image tag: commit-SHA\n— replicas: 2\n— configMapGenerator: staging values"]
+        OverlayPrd["overlays/prod/\nkustomization.yaml\n— image tag: commit-SHA\n— replicas: N (HA)\n— configMapGenerator: prod values\n— secretGenerator: refs cloud secret store"]
+
+        Base --> OverlayDev
+        Base --> OverlayStg
+        Base --> OverlayPrd
+    end
+
+    subgraph Clusters["Cloud Kubernetes Clusters (CON-6)"]
+        Dev["Dev Cluster"]
+        Stg["Staging Cluster"]
+        Prd["Production Cluster"]
+    end
+
+    OverlayDev -->|"kubectl apply -k overlays/dev"| Dev
+    OverlayStg -->|"kubectl apply -k overlays/staging"| Stg
+    OverlayPrd -->|"kubectl apply -k overlays/prod"| Prd
+```
+
+---
+
+#### Design Decisions
+
+| ID | Decision | Rationale | Drivers |
+|----|----------|-----------|---------|
+| DD-4.1 | All services are packaged as Docker container images; the same image is promoted unchanged across dev, staging, and production environments. | Eliminates the need for code or artifact changes between environments. Supports cloud-native deployment. | QA-7, CON-6, CRN-4 |
+| DD-4.2 | Environment-specific configuration (DB URLs, Kafka broker addresses, external API endpoints, credentials) is injected at container startup via Kubernetes Secrets and ConfigMaps sourced from the cloud provider's secret/config manager. | Separates configuration from code, preventing environment-specific logic from entering the codebase and accumulating as technical debt. | QA-7, CON-2, CON-6, CRN-4 |
+| DD-4.3 | The CI/CD pipeline is defined as pipeline-as-code and stored in the same Git repository as the application source code. | Keeps pipeline definitions version-controlled, reviewable, and traceable alongside the code they build. Uses the existing company Git platform. | CRN-5, CON-3, CRN-4 |
+| DD-4.4 | The pipeline has five sequential stages: Build → Unit-Test → Integration-Test → Deploy → Deploy Observability Config. Deployment to production requires a manual approval gate restricted to the Platform/Integration Team lead. The branching strategy is trunk-based development with short-lived feature branches. The MVP scope is defined as HPS-1, HPS-2, and HPS-3, allowing all teams to focus initial effort on those bounded contexts to meet the 2-month milestone. | Fast feedback on every commit supports the 2-month MVP deadline. The manual gate prevents untested changes from reaching production. Trunk-based development minimises merge conflicts and keeps the main branch always releasable. Explicit MVP scope ensures the 2-month milestone is achievable. | CRN-5, CON-4, CRN-4 |
+| DD-4.5 | The Query Service is structured using the Ports-and-Adapters (Hexagonal) pattern: `QueryPort` is a stable Java interface; `RestQueryAdapter` (port 8080) and future `GrpcQueryAdapter` (port 9090) are protocol-specific adapter modules within the same deployable container; `QueryCore` contains all business logic and depends only on `QueryPort`. Adding the gRPC adapter requires no new Kubernetes Deployment object and zero changes to `QueryCore`. | Adding a new protocol requires only a new adapter module, directly satisfying QA-6. Decoupling transport from logic prevents protocol-specific concerns from polluting the core, avoiding technical debt. Co-locating adapters in one container avoids unnecessary operational complexity. | QA-6, CON-5, CRN-4 |
+| DD-4.6 | Integration tests use Testcontainers to spin up containerized Kafka and PostgreSQL instances, and HTTP stub servers to simulate the channel management API and the cloud identity service. | Enables 100% integration test coverage without any dependency on live external systems, making tests runnable in the CI pipeline in any environment. | QA-9, CRN-4 |
+| DD-4.7 | Module ownership is aligned to the bounded contexts established in Iterations 1–3. Each team owns a set of service directories end-to-end. The `QueryPort` interface, shared event schemas, Kubernetes manifests, and CI/CD pipeline are owned by the Platform/Integration Team to enforce stable contracts. | Distributes work clearly across team members, reduces merge conflicts, and ensures that shared contracts are governed centrally to prevent divergence and technical debt. | CRN-3, CRN-4, CON-4 |
+| DD-4.8 | Container images are stored in a cloud-hosted container registry, referenced by immutable commit-SHA tags, signed at push time, and signature-verified at pull time by the Kubernetes cluster. No environment-specific images are built. | Guarantees that exactly the same binary artifact is tested in staging and deployed to production, eliminating artifact drift. Image signing prevents supply-chain tampering. | QA-7, CON-6, CRN-4 |
+| DD-4.9 | Kubernetes is used as the container orchestration platform across all environments (dev, staging, production). | Provides a uniform deployment target so that Kubernetes manifests work identically across environments, supporting no-code-change promotion. Aligns with the cloud-native preference. | QA-7, CON-6, CRN-4 |
+| DD-4.10 | Stub contracts for the channel management API and identity service are versioned and validated against the real external API schemas in the CI pipeline using Pact consumer-driven contract tests. A stub version mismatch fails the Integration-Test stage. | Prevents silent stub drift from undermining the independence guarantee of QA-9. Ensures that integration tests remain a reliable proxy for real integration behaviour. | QA-9, CRN-4 |
+| DD-4.11 | Kubernetes manifests are managed using Kustomize overlays: a `base/` layer contains environment-agnostic manifests; `overlays/dev`, `overlays/staging`, and `overlays/prod` inject environment-specific values. This is the sole mechanism for environment differentiation, mechanically enforcing QA-7. | Kustomize is a cloud-native, declarative tool that enforces the separation of environment-specific values from base manifests without requiring a separate templating language. It is the single source of truth for environment differences, making QA-7 structurally guaranteed rather than merely asserted. | QA-7, CON-6, CRN-4 |
+| DD-4.12 | The production deployment approval gate is restricted to the Platform/Integration Team lead via Git platform RBAC. Secrets in the Environment Config Store are scoped per environment and per pipeline stage; the Build and Test stages have no access to production secrets. Container images are signed at push time and verified at pull time by the Kubernetes cluster. | Prevents unauthorised or accidental production deployments. Limits the blast radius of a compromised pipeline stage. Provides supply-chain integrity for deployed artifacts. | CRN-4, CON-6, CRN-5 |
+
+---
+
+### ADD Step 7 — Analysis of Current Design
+
+#### Driver-by-Driver Verdict
+
+| # | Driver | Verdict | Justification |
+|---|--------|---------|---------------|
+| 1 | **CRN-3** | **SATISFIED** | DD-4.7 and View 4 define four named team sub-groups (Frontend, Pricing, Management, Platform/Integration), each with explicit ownership of specific service directories in the Git repository. MVP scope (DD-4.4) further focuses the Frontend, Pricing, and Platform teams on HPS-1/2/3 for the first 2 months, giving the Management Team a clear post-MVP window. The `QueryPort` interface and shared event schemas are centrally governed by the Platform Team to prevent divergence. Work boundaries are traceable to the bounded contexts from Iterations 1–3. |
+| 2 | **CRN-4** | **SATISFIED** | Multiple decisions collectively address this: DD-4.2 separates config from code; DD-4.5 uses Ports-and-Adapters to prevent protocol coupling in `QueryCore`; DD-4.6 and DD-4.10 use test doubles with Pact-validated contracts to keep tests clean and reliable; DD-4.7 centralises shared contracts; DD-4.8 uses immutable, signed image tags to prevent artifact drift; DD-4.11 uses Kustomize to enforce environment separation declaratively; DD-4.12 scopes secrets per stage to prevent credential leakage. No decision introduces a known debt pattern. |
+| 3 | **CRN-5** | **SATISFIED** | DD-4.3 and DD-4.4 define a five-stage pipeline-as-code (Build → Unit-Test → Integration-Test → Deploy → Deploy Observability Config) stored in the company Git repository. View 1 shows the full pipeline flow including automatic promotion to dev/staging, a manual gate to production, and observability config deployment as a first-class pipeline stage. The pipeline is version-controlled and triggered on push/merge events. |
+| 4 | **QA-6** | **SATISFIED** | DD-4.5 and View 2 implement the Ports-and-Adapters pattern on the Query Service. `QueryCore` depends only on the `QueryPort` Java interface. Adding `GrpcQueryAdapter` requires creating one new module within the existing container, with zero changes to `QueryCore` or any other existing component. The future adapter is explicitly shown in the class diagram with a note confirming no new Kubernetes Deployment is needed. |
+| 5 | **QA-7** | **SATISFIED** | DD-4.1 (immutable Docker images promoted unchanged), DD-4.2 (all environment-specific values injected at runtime), DD-4.8 (commit-SHA image tags, image signing), DD-4.9 (uniform Kubernetes target), and DD-4.11 (Kustomize overlays as the sole environment-differentiation mechanism) together ensure that no code or artifact change is needed when moving between dev, staging, and production. View 5 shows the Kustomize tree mechanically enforcing this guarantee. |
+| 6 | **QA-9** | **SATISFIED** | DD-4.6 and View 3 show that all external dependencies (Kafka, PostgreSQL, channel management API, identity service) are replaced by Testcontainers instances or HTTP stub servers during integration tests. DD-4.10 adds Pact contract tests to prevent stub drift, ensuring stubs remain faithful proxies for the real external systems. The test suite is self-contained and runnable in the CI pipeline without any live external network access. |
+| 7 | **CON-3** | **SATISFIED** | DD-4.3 explicitly states that the pipeline-as-code is stored in the same Git repository on the company platform. View 4 shows the entire repository structure hosted in a single "Company Git Repository." The pipeline trigger interface (Step 5.3) is defined as a push/merge event on the company Git platform. All shared libraries, Kubernetes manifests, and pipeline definitions are co-located in the same repository, making the Git platform the single source of truth for all project artifacts. |
+| 8 | **CON-4** | **SATISFIED** | DD-4.4 explicitly defines the MVP scope as HPS-1, HPS-2, and HPS-3, and adopts trunk-based development with short-lived feature branches to keep the main branch always releasable. The five-stage pipeline provides fast feedback on every commit. DD-4.7 assigns the Management Team to post-MVP work (HPS-4, HPS-5, HPS-6), freeing the Frontend and Pricing Teams to concentrate on the 2-month milestone. The 6-month full delivery is supported by the parallel team structure and the continuous deployment infrastructure. The partial-satisfaction concern from the draft is resolved by the explicit MVP scope definition in DD-4.4. |
+| 9 | **CON-6** | **SATISFIED** | DD-4.1 (Docker containers), DD-4.2 (cloud provider secret/config manager), DD-4.8 (cloud-hosted container registry with image signing), DD-4.9 (Kubernetes orchestration), DD-4.11 (Kustomize for cloud-native manifest management), and DD-4.12 (cloud-scoped secret management) collectively constitute a fully cloud-native deployment architecture. All infrastructure elements are cloud-managed and consistent with CON-2 (cloud-hosted resources) established in earlier iterations. |
+
+---
+
+#### Residual Issues
+
+| # | Issue | Status after revisions | Recommended follow-up |
+|---|-------|------------------------|-----------------------|
+| R-1 | MVP scope not defined | **CLOSED** — DD-4.4 explicitly defines the MVP as HPS-1, HPS-2, HPS-3 and adopts trunk-based development. | None. |
+| R-2 | `GrpcQueryAdapter` deployment path not specified | **CLOSED** — DD-4.5 and the note in View 2 clarify that both adapters are modules within the same deployable container, exposed on different ports, with no new Kubernetes Deployment required. | None. |
+| R-3 | Stub fidelity and contract governance not addressed | **CLOSED** — DD-4.10 introduces Pact consumer-driven contract tests; a stub version mismatch fails the Integration-Test stage. View 3 shows Pact validation as a first-class element of the test infrastructure. | None. |
+| R-4 | Kubernetes manifest management strategy not specified | **CLOSED** — DD-4.11 adopts Kustomize overlays as the sole environment-differentiation mechanism. View 5 shows the full `base/` + `overlays/` tree and the `kubectl apply -k` deployment commands. | None. |
+| R-5 | Monitoring/observability pipeline not connected to CI/CD | **CLOSED** — DD-4.4 adds Stage 5 (Deploy Observability Config) to the pipeline. View 1 shows this as the final pipeline stage, applied after every successful deployment. The `Observability Config Deployment` element in Step 5.1 defines its responsibility. | None. |
+| R-6 | Security of the CI/CD pipeline itself not addressed | **CLOSED** — DD-4.12 restricts the production approval gate to the Platform/Integration Team lead via Git platform RBAC, scopes secrets per environment and per pipeline stage, and mandates image signing at push and verification at pull. | None. |
 
 ---
 
 #### Overall Assessment
 
-The draft satisfies **8 of 9 drivers** in scope. The one partial satisfaction (CON-4) is a planning gap rather than an architectural flaw — the structures needed to meet the timeline are present, but the explicit MVP scope is missing. Revisions 1–6 above are all additive (no existing decisions need to be reversed), confirming that the core architectural choices are sound. The most impactful revision is Revision 1 (MVP scope), as it is the only gap that could cause a visible failure against a hard deadline.
+All nine drivers in scope for this iteration are **fully satisfied** in the revised design. The six residual issues identified during self-reflection have all been closed by the six concrete revisions (Rev-1 through Rev-6) applied in this final version. The architecture now provides:
+
+- A **mechanically enforced, no-code-change promotion path** across environments (QA-7) via immutable images, Kustomize overlays, and runtime config injection.
+- A **fully self-contained integration test infrastructure** (QA-9) with Pact-validated stubs that cannot silently drift from real external APIs.
+- A **protocol-extensible Query Service** (QA-6) whose `QueryCore` is permanently insulated from transport concerns by the `QueryPort` interface.
+- A **secure, version-controlled CI/CD pipeline** (CRN-5, CON-3) with RBAC-gated production deployments, scoped secrets, and signed images.
+- A **clear team ownership model** (CRN-3) with an explicit MVP scope (CON-4) that makes the 2-month milestone structurally achievable.
+- A **cloud-native operational foundation** (CON-6) that is consistent with and extends the infrastructure decisions made in Iterations 1–3.
+
+No new residual issues have been introduced. The design is ready to proceed to implementation.
+
+### ADD Step 7 — Mid-iteration self-reflection (post-draft)
+
+_The reflection below was produced by the agent on its first draft, before applying revisions. The Step 7 verdict on the revised design appears within the revised output above._
+
+---
+
+#### Driver-by-Driver Analysis
+
+| # | Driver ID | One-line restatement | Verdict | Justification |
+|---|-----------|----------------------|---------|---------------|
+| 1 | **CRN-3** | Allocate work across development team members. | **SATISFIED** | DD-4.7 and View 4 define four named team sub-groups (Frontend, Pricing, Management, Platform/Integration), each with explicit ownership of specific service directories in the Git repository. The `QueryPort` interface and shared event schemas are centrally governed by the Platform Team to prevent divergence. Work boundaries are traceable to the bounded contexts from Iterations 1–3. |
+| 2 | **CRN-4** | Avoid introducing technical debt. | **SATISFIED** | Multiple decisions collectively address this: DD-4.2 separates config from code; DD-4.5 uses Ports-and-Adapters to prevent protocol coupling in `QueryCore`; DD-4.6 uses test doubles to keep tests clean and independent; DD-4.7 centralises shared contracts; DD-4.8 uses immutable image tags to prevent artifact drift. No decision in the draft introduces a known debt pattern. |
+| 3 | **CRN-5** | Establish a continuous deployment infrastructure. | **SATISFIED** | DD-4.3 and DD-4.4 define a four-stage pipeline-as-code (Build → Unit-Test → Integration-Test → Deploy) stored in the company Git repository. View 1 shows the full pipeline flow including automatic promotion to dev/staging and a manual gate to production. The pipeline is version-controlled and triggered on push/merge events. |
+| 4 | **QA-6** | Add a non-REST query endpoint without modifying core components. | **SATISFIED** | DD-4.5 and View 2 implement the Ports-and-Adapters pattern on the Query Service. `QueryCore` depends only on the `QueryPort` Java interface. Adding `GrpcQueryAdapter` requires creating one new module with zero changes to `QueryCore` or any other existing component. The future adapter is explicitly shown in the class diagram. |
+| 5 | **QA-7** | Migrate between non-production environments with no code modifications. | **SATISFIED** | DD-4.1 (immutable Docker images promoted unchanged), DD-4.2 (all environment-specific values injected at runtime via Kubernetes Secrets/ConfigMaps), DD-4.8 (commit-SHA image tags), and DD-4.9 (uniform Kubernetes target across all environments) together ensure that no code or artifact change is needed when moving between dev, staging, and production. View 1 shows the same image being pulled into each environment with environment-specific config injected separately. |
+| 6 | **QA-9** | Support 100% integration testing independently of external systems. | **SATISFIED** | DD-4.6 and View 3 show that all external dependencies (Kafka, PostgreSQL, channel management API, identity service) are replaced by Testcontainers instances or HTTP stub servers during integration tests. The test suite is self-contained and runnable in the CI pipeline without any live external network access. All four core services are shown under test in View 3. |
+| 7 | **CON-3** | Code must be hosted on the company's proprietary Git platform. | **SATISFIED** | DD-4.3 explicitly states that the pipeline-as-code is stored in the same Git repository on the company platform. View 4 shows the entire repository structure hosted in a single "Company Git Repository." The pipeline trigger interface (Step 5.3) is defined as a push/merge event on the company Git platform. |
+| 8 | **CON-4** | Initial version within 6 months; MVP within 2 months. | **PARTIALLY SATISFIED** | DD-4.4 addresses the timeline concern by establishing fast CI feedback on every commit and a pipeline that can deploy to dev immediately, supporting the 2-month MVP cadence. DD-4.7 distributes work across teams to enable parallel development. However, the draft does not explicitly prioritise which services constitute the MVP scope, nor does it define a feature-flag or trunk-based development strategy that would concretely demonstrate how the 2-month MVP milestone is met. The structural enablers are in place, but the MVP delivery plan is not fully articulated. |
+| 9 | **CON-6** | Prefer a cloud-native approach. | **SATISFIED** | DD-4.1 (Docker containers), DD-4.2 (cloud provider secret/config manager), DD-4.9 (Kubernetes orchestration), and DD-4.8 (cloud-hosted container registry) collectively constitute a cloud-native deployment architecture. All infrastructure elements are cloud-managed. This is consistent with CON-2 (cloud-hosted resources) established in earlier iterations. |
+
+---
+
+#### Residual Issues
+
+| # | Issue | Explanation | Suggested Resolution |
+|---|-------|-------------|----------------------|
+| R-1 | **MVP scope not defined** | CON-4 requires an MVP within 2 months, but the draft does not identify which subset of services/use cases constitutes the MVP, nor does it define a branching or feature-flag strategy to isolate in-progress work from the demonstrable MVP. | A subsequent planning artifact (outside ADD scope but triggered by this gap) should define MVP scope. Alternatively, a trunk-based development policy with feature flags could be added to the pipeline design. |
+| R-2 | **`GrpcQueryAdapter` deployment path not specified** | View 2 marks `GrpcQueryAdapter` as future but does not specify whether it will be deployed as a separate container, a new port on the existing Query Service container, or a sidecar. This ambiguity could cause rework when the adapter is actually added. | Add a deployment topology note clarifying that adapters are modules within the same deployable unit (or separate deployable units) so the team can plan accordingly. |
+| R-3 | **Stub fidelity and contract governance not addressed** | The stubs for the channel management API and identity service (DD-4.6, View 3) are described but there is no mechanism defined to keep them in sync with the real external APIs. If the real APIs change, stubs may silently diverge, undermining QA-9. | Introduce consumer-driven contract tests (e.g., Pact) or a stub-versioning policy tied to the external API version, so stub drift is detected in the pipeline. |
+| R-4 | **Kubernetes manifest management strategy not specified** | DD-4.9 references Kubernetes manifests with environment-specific values injected, but the mechanism for managing manifest variants (e.g., Helm charts, Kustomize overlays, raw manifests with envsubst) is not chosen. Without this, the "no code change between environments" guarantee of QA-7 is structurally asserted but not mechanically enforced. | Choose and record a manifest templating tool (Helm or Kustomize are the natural cloud-native choices consistent with CON-6) and add it to the Platform Team's ownership in View 4. |
+| R-5 | **Monitoring/observability pipeline not connected to CI/CD** | QA-8 (monitorability, addressed in Iteration 3) is not referenced in the deployment pipeline. There is no decision about how monitoring agents or metric exporters are deployed alongside services, or how observability configuration is promoted across environments. | Add a pipeline step or Kubernetes sidecar/DaemonSet policy for deploying monitoring agents as part of the standard deployment unit, ensuring observability is not an afterthought in each environment. |
+| R-6 | **Security of the CI/CD pipeline itself not addressed** | The pipeline has access to production credentials (via the Environment Config Store) and can deploy to production. The draft does not address pipeline security: who can approve the production gate, how secrets are scoped to pipeline stages, or how supply-chain integrity (e.g., image signing) is enforced. | Add a decision on pipeline RBAC (role-based access control for the approval gate), secret scoping per pipeline stage, and optionally image signing/verification at the registry level. |
+
+---
+
+#### Concrete Revisions to the Draft
+
+| # | Revision | Target location in draft |
+|---|----------|--------------------------|
+| **Rev-1** | Add a note to DD-4.4 stating that the MVP is defined as the subset of services supporting HPS-1 (Login), HPS-2 (Modify prices), and HPS-3 (Query prices), and that trunk-based development with short-lived feature branches is the branching strategy. This partially closes R-1 without exceeding the ADD scope. | Step 5 (team ownership table) and DD-4.4 |
+| **Rev-2** | Add a sentence to DD-4.5 clarifying that `RestQueryAdapter` and `GrpcQueryAdapter` are modules within the same deployable Query Service container, exposed on different ports, so no new Kubernetes Deployment object is needed when the gRPC adapter is added. | DD-4.5 and View 2 caption |
+| **Rev-3** | Add **DD-4.10**: "Stub contracts are versioned and validated against the real external API schemas in the CI pipeline using consumer-driven contract tests (Pact). A stub version mismatch fails the Integration-Test stage." This closes R-3. | Step 5 (interfaces table) and Step 6 (design decisions table) |
+| **Rev-4** | Add **DD-4.11**: "Kubernetes manifests are managed using Kustomize overlays: a `base/` layer contains environment-agnostic manifests; `overlays/dev`, `overlays/staging`, and `overlays/prod` inject environment-specific values. This is the sole mechanism for environment differentiation, enforcing QA-7 mechanically." Update View 4 to show `infra/kubernetes/base/` and `infra/kubernetes/overlays/` directories under the Platform Team. | DD-4.9 (extend), View 4 |
+| **Rev-5** | Add a note to DD-4.4 (pipeline stages) adding a **"5 · Deploy Observability Config"** sub-step that deploys monitoring agent configuration (from Iteration 3) alongside each service deployment, ensuring QA-8 is not broken by environment promotion. | DD-4.4 and View 1 |
+| **Rev-6** | Add **DD-4.12**: "The production deployment approval gate is restricted to the Platform/Integration Team lead via Git platform role-based permissions. Secrets in the Environment Config Store are scoped per environment and per pipeline stage; the Build and Test stages have no access to production secrets. Container images are signed at push time and verified at pull time by the Kubernetes cluster." This closes R-6. | Step 5 (interfaces table) and Step 6 (design decisions table) |
+
+---
+
+#### Overall Assessment
+
+The draft is **substantially sound**. Seven of nine drivers are fully satisfied by explicit, traceable decisions and views. CON-4 is partially satisfied — the structural enablers for fast delivery are present but the MVP scope definition is absent. The six residual issues are all **operational or mechanical refinements** (manifest tooling, stub governance, pipeline security, observability wiring) rather than fundamental architectural gaps. None of the residual issues invalidate decisions already made; they extend and harden them. The six concrete revisions above would bring the draft to a fully satisfactory state without requiring any structural rework.
 
 ---
 

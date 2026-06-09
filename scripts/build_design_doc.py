@@ -103,7 +103,10 @@ def main() -> None:
             revise_body = strip_iteration_title(revise["output"])
             f.write(demote_headings(revise_body, levels=1).rstrip() + "\n\n")
 
-            f.write("### ADD Step 7 — Self-Reflection\n\n")
+            f.write("### ADD Step 7 — Mid-iteration self-reflection (post-draft)\n\n")
+            f.write("_The reflection below was produced by the agent on its first "
+                    "draft, before applying revisions. The Step 7 verdict on the "
+                    "revised design appears within the revised output above._\n\n")
             reflect_body = reflect["output"]
             # Strip a leading "# ADD Step 7..." or "# Iteration N — ADD Step 7..."
             # so we don't end up with two Step 7 headings.
